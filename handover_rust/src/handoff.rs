@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
 use git2::{Repository, Signature};
 use serde::Serialize;
 use tokio::fs;
@@ -188,7 +187,7 @@ pub async fn summary_handoff(project_path: &str, task_description: &str) -> Resu
     let handoffs_dir = handoffs_dir(project_path);
     fs::create_dir_all(&handoffs_dir).await?;
 
-    let timestamp = Utc::now().to_rfc3339();
+    let timestamp = now_rfc3339();
     let content = format!(
         "# AI Handoff\n\n- Timestamp: {timestamp}\n- Source: Handover fallback\n\n## Goal\n\n{task_description}\n\n## Status\n\nThe source AI did not create `.handover/handoffs/latest.md` before the timeout. This fallback file contains only the user-provided goal; inspect the project and terminal history before continuing.\n"
     );
@@ -261,9 +260,13 @@ fn handoff_sort_key(filename: &str) -> u32 {
         .unwrap_or(0)
 }
 
+/// RFC 3339 in UTC, e.g. `2026-11-26T14:03:09.512Z`.
 fn system_time_to_rfc3339(time: SystemTime) -> Option<String> {
-    let datetime: DateTime<Utc> = time.into();
-    Some(datetime.to_rfc3339())
+    jiff::Timestamp::try_from(time).ok().map(|t| t.to_string())
+}
+
+fn now_rfc3339() -> String {
+    jiff::Timestamp::now().to_string()
 }
 
 pub async fn read_handoff_file(project_path: &str, filename: &str) -> Result<String> {
@@ -288,7 +291,7 @@ pub async fn export_handoff_log(project_path: &str) -> Result<String> {
         ));
     }
 
-    let exported_at = Utc::now().to_rfc3339();
+    let exported_at = now_rfc3339();
     let mut out = format!("# Handover Log\n\n- Exported: {exported_at}\n\n");
 
     for file in files {
@@ -500,5 +503,15 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(third, GitHandoffOutcome::Committed);
+    }
+
+    #[test]
+    fn timestamps_are_rfc3339_utc() {
+        let t = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        assert_eq!(
+            system_time_to_rfc3339(t).as_deref(),
+            Some("2023-11-14T22:13:20Z")
+        );
+        assert!(now_rfc3339().ends_with('Z'));
     }
 }
