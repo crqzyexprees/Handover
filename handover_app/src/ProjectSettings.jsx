@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as api from './api.js'
+import {
+  RECOMMENDED_MIN_GB,
+  isBelowRecommended,
+  memoryLimitChoices,
+  memoryLimitGb,
+} from './memoryLimit.js'
 
 /** The form's fields, from a config the backend sent. */
 function formFromConfig(config, fallbackName) {
@@ -33,8 +39,6 @@ const HANDOFF_TEMPLATES = [
   },
 ]
 
-const MEMORY_OPTIONS = ['512m', '1g', '2g', '4g']
-
 const inputClassName =
   'min-w-0 flex-1 rounded border border-[#333333] bg-[#1e1e1e] px-2 py-2 text-sm text-[#cccccc] placeholder:text-[#666666] focus:border-[#3794ff] focus:outline-none'
 
@@ -50,19 +54,6 @@ function newEnvRow(key = '', value = '') {
 
 function defaultCustomEnvVars() {
   return [newEnvRow('', '')]
-}
-
-function toGigabytes(memLimit) {
-  const value = String(memLimit ?? '').trim().toLowerCase()
-  if (value.endsWith('g')) {
-    const parsed = Number.parseFloat(value.slice(0, -1))
-    return Number.isFinite(parsed) ? parsed : 0
-  }
-  if (value.endsWith('m')) {
-    const parsed = Number.parseFloat(value.slice(0, -1))
-    return Number.isFinite(parsed) ? parsed / 1024 : 0
-  }
-  return 0
 }
 
 function dictToCustomEnvVars(dict) {
@@ -123,11 +114,10 @@ export default function ProjectSettings({
       ? Number(navigator.deviceMemory)
       : 16
 
-  const showMemoryWarning = useMemo(() => {
-    if (config.sandbox_mode !== 'docker') return false
-    const selectedGb = toGigabytes(config.mem_limit)
-    return selectedGb > systemRamGb / 2
-  }, [config.mem_limit, config.sandbox_mode, systemRamGb])
+  const showMemoryWarning = useMemo(
+    () => memoryLimitGb(config.mem_limit) > systemRamGb / 2,
+    [config.mem_limit, systemRamGb],
+  )
 
   useEffect(() => {
     if (focusedProjectId == null) return
@@ -257,31 +247,39 @@ export default function ProjectSettings({
             </label>
           </section>
 
-          {config.sandbox_mode === 'docker' ? (
-            <section className="rounded border border-[#333333] p-3">
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
-                Memory Limit
+          <section className="rounded border border-[#333333] p-3">
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+              Memory Limit
+            </div>
+            <p className="mb-2 text-xs text-[#808080]">
+              Docker terminals only. Native terminals have no limit. A change applies to
+              Docker terminals opened after you save.
+            </p>
+            <select
+              value={config.mem_limit}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, mem_limit: e.target.value }))
+              }
+              className="w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-sm text-[#cccccc]"
+            >
+              {memoryLimitChoices(config.mem_limit).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {isBelowRecommended(config.mem_limit) ? (
+              <div className="mt-2 rounded border border-yellow-600/70 bg-yellow-500/15 px-2 py-1 text-xs text-yellow-300">
+                Below {RECOMMENDED_MIN_GB} GB: AI CLIs such as Claude Code and Codex are
+                likely to be stopped for running out of memory.
               </div>
-              <select
-                value={config.mem_limit}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, mem_limit: e.target.value }))
-                }
-                className="w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-sm text-[#cccccc]"
-              >
-                {MEMORY_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-              {showMemoryWarning ? (
-                <div className="mt-2 rounded border border-yellow-600/70 bg-yellow-500/15 px-2 py-1 text-xs text-yellow-300">
-                  Warning: selected memory is above half of system RAM (~{systemRamGb}g).
-                </div>
-              ) : null}
-            </section>
-          ) : null}
+            ) : null}
+            {showMemoryWarning ? (
+              <div className="mt-2 rounded border border-yellow-600/70 bg-yellow-500/15 px-2 py-1 text-xs text-yellow-300">
+                Warning: selected memory is above half of system RAM (~{systemRamGb}g).
+              </div>
+            ) : null}
+          </section>
 
           <section className="rounded border border-[#333333] p-3">
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">

@@ -307,6 +307,22 @@ async fn create_project(
     Ok(Json(view))
 }
 
+#[derive(Deserialize)]
+struct FolderQuery {
+    path: String,
+}
+
+/// Project Settings a folder already carries (before it is added), so the
+/// add dialog can preselect its Default Sandbox Mode.
+async fn folder_settings(Query(q): Query<FolderQuery>) -> Result<Json<Value>, Response> {
+    let path = validate_project_path(&q.path)?;
+    let existing = local_config::read_local_config(&path).await.ok().flatten();
+    Ok(Json(json!({
+        "has_settings": existing.is_some(),
+        "sandbox_mode": existing.and_then(|c| c.sandbox_mode),
+    })))
+}
+
 async fn get_project_config(
     State(ctx): State<ServerCtx>,
     Path(project_id): Path<String>,
@@ -721,6 +737,7 @@ fn app(ctx: ServerCtx, token: auth::AuthToken) -> Router {
         .route("/api/health/docker", get(docker_health))
         .route("/api/config", get(get_config).put(update_config))
         .route("/api/projects", get(list_projects).post(create_project))
+        .route("/api/folders/settings", get(folder_settings))
         .route(
             "/api/projects/{project_id}/config",
             get(get_project_config).put(save_project_config),
@@ -951,6 +968,32 @@ mod tests {
             assert_eq!(status, StatusCode::OK, "{p}");
             p["id"].as_str().unwrap().to_string()
         }
+    }
+
+    #[tokio::test]
+    async fn folder_settings_report_an_existing_default_mode() {
+        let h = harness(FakeSandbox::default()).await;
+        let uri = |p: &PathBuf| {
+            format!(
+                "/api/folders/settings?path={}",
+                p.to_str().unwrap().replace('/', "%2F")
+            )
+        };
+        let (status, none) = h.call("GET", &uri(&h.project_dir), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(none, json!({ "has_settings": false, "sandbox_mode": null }));
+
+        std::fs::create_dir_all(h.project_dir.join(".handover")).unwrap();
+        std::fs::write(
+            h.project_dir.join(".handover/config.yml"),
+            "sandbox_mode: native\n",
+        )
+        .unwrap();
+        let (_, some) = h.call("GET", &uri(&h.project_dir), Value::Null).await;
+        assert_eq!(
+            some,
+            json!({ "has_settings": true, "sandbox_mode": "native" })
+        );
     }
 
     #[tokio::test]

@@ -296,10 +296,24 @@ impl Projects {
             id: Uuid::new_v4().to_string(),
             name: basename_from_path(&path),
             path,
-            sandbox_mode,
             state: ProjectState::Active,
         };
+        // A folder may already carry (team-shared) Project Settings: keep
+        // them. The file is written only when there is none, or when the
+        // chosen Default Sandbox Mode differs from the file's.
         let mut config = ProjectConfig::defaults_for(&project.path);
+        let write_file = match local_config::read_local_config(&project.path).await {
+            Ok(Some(existing)) => {
+                existing.apply_to(&mut config);
+                config.sandbox_mode != sandbox_mode
+            }
+            Ok(None) => true,
+            Err(e) => {
+                // Never overwrite a file we couldn't read.
+                warn!("keeping unreadable .handover/config.yml as is: {e:#}");
+                false
+            }
+        };
         config.sandbox_mode = sandbox_mode;
         {
             let mut inner = self.inner.write().await;
@@ -309,8 +323,10 @@ impl Projects {
                 .last_active
                 .insert(project.id.clone(), monotonic_secs());
         }
-        if let Err(e) = local_config::write_local_config(&project.path, &config).await {
-            warn!("failed to write .handover/config.yml on create: {e}");
+        if write_file {
+            if let Err(e) = local_config::write_local_config(&project.path, &config).await {
+                warn!("failed to write .handover/config.yml on create: {e}");
+            }
         }
         self.persist().await?;
         Ok(Self::view(project, config, Vec::new()))
@@ -835,6 +851,67 @@ mod tests {
         cfg.project_name = "  ".into();
         let saved = f.projects.configure(&p.project.id, cfg).await.unwrap();
         assert_eq!(saved.project_name, "proj");
+    }
+
+    #[tokio::test]
+    async fn adding_a_folder_keeps_its_existing_settings() {
+        let f = fixture().await;
+        let file = local_config::config_yml_path(&f.folder);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let team = "# team settings\nproject_name: Team App\nsandbox_mode: native\nmem_limit: 4g\n";
+        std::fs::write(&file, team).unwrap();
+
+        let p = f
+            .projects
+            .create(f.folder.clone(), SandboxMode::Native)
+            .await
+            .unwrap();
+        assert_eq!(p.config.project_name, "Team App");
+        assert_eq!(p.config.mem_limit, "4g");
+        // Same mode as the file: the file is untouched (comments and all).
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), team);
+    }
+
+    #[tokio::test]
+    async fn choosing_another_mode_when_adding_updates_the_shared_file() {
+        let f = fixture().await;
+        let file = local_config::config_yml_path(&f.folder);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            "project_name: Team App\nsandbox_mode: native\nmem_limit: 4g\n",
+        )
+        .unwrap();
+
+        let p = f
+            .projects
+            .create(f.folder.clone(), SandboxMode::Docker)
+            .await
+            .unwrap();
+        assert_eq!(p.config.sandbox_mode, SandboxMode::Docker);
+        assert_eq!(p.config.mem_limit, "4g");
+        let saved = local_config::read_local_config(&f.folder)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.sandbox_mode, Some(SandboxMode::Docker));
+        assert_eq!(saved.mem_limit.as_deref(), Some("4g"));
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_settings_file_is_never_overwritten() {
+        let f = fixture().await;
+        let file = local_config::config_yml_path(&f.folder);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "sandbox_mode: [oops\n").unwrap();
+        f.projects
+            .create(f.folder.clone(), SandboxMode::Docker)
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "sandbox_mode: [oops\n"
+        );
     }
 
     #[tokio::test]

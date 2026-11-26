@@ -68,6 +68,7 @@ fn stats_for_root(sys: &System, root_pid: u32) -> ResourceStats {
         mem_used_mb,
         mem_limit_mb: 0.0,
         cpu_percent,
+        ..Default::default()
     }
 }
 

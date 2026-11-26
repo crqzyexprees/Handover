@@ -68,7 +68,9 @@ export default function TabBar({
                 }`}
               >
                 <ConnectionDot status={connStatus} />
-                <span className="truncate">{`Terminal ${index + 1}`}</span>
+                <span className="truncate">{`Terminal ${index + 1} · ${
+                  instance.sandbox_mode === 'native' ? 'Native' : 'Docker'
+                }`}</span>
               </button>
               <button
                 type="button"

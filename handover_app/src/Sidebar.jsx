@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pickDirectory } from './platform.js'
+import { getFolderSettings } from './api.js'
 import { getProjectDisplayName, getTerminalSidebarLabel } from './projectUtils.js'
 
 function IconButton({ title, onClick, disabled, children }) {
@@ -54,7 +55,13 @@ function NewProjectIcon() {
   )
 }
 
-function SandboxChoiceModal({ path, onChoose, onCancel }) {
+const MODE_CHOICES = [
+  { mode: 'docker', title: 'Sandboxed (Docker)', detail: 'Isolated container with a Memory Limit.' },
+  { mode: 'native', title: 'Native (Host)', detail: 'Uses your local system tools. No sandbox isolation, no memory limit.' },
+]
+
+/** `suggested`: the Default Sandbox Mode from the folder's own settings file, if any. */
+function SandboxChoiceModal({ path, suggested, onChoose, onCancel }) {
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
@@ -78,24 +85,35 @@ function SandboxChoiceModal({ path, onChoose, onCancel }) {
           {path}
         </p>
 
+        {suggested ? (
+          <p className="mt-2 text-[11px] leading-snug text-[#3794ff]">
+            This folder&apos;s settings use {suggested === 'native' ? 'Native' : 'Docker'}.
+            Choosing the other mode updates its shared settings file.
+          </p>
+        ) : null}
+
         <div className="mt-4 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => onChoose('docker')}
-            className="rounded-md border border-[#333333] bg-[#1e1e1e] px-3 py-2.5 text-left text-sm text-[#cccccc] hover:bg-[#2a2d2e]"
-          >
-            Sandboxed (Docker)
-          </button>
-          <button
-            type="button"
-            onClick={() => onChoose('native')}
-            className="rounded-md border border-[#333333] bg-[#1e1e1e] px-3 py-2.5 text-left hover:bg-[#2a2d2e]"
-          >
-            <span className="block text-sm text-[#cccccc]">Native (Host)</span>
-            <span className="mt-1 block text-[11px] leading-snug text-[#808080]">
-              Uses your local system tools. No sandbox isolation.
-            </span>
-          </button>
+          {MODE_CHOICES.map(({ mode, title, detail }) => (
+            <button
+              key={mode}
+              type="button"
+              autoFocus={mode === suggested}
+              onClick={() => onChoose(mode)}
+              className={`rounded-md border px-3 py-2.5 text-left hover:bg-[#2a2d2e] ${
+                mode === suggested
+                  ? 'border-[#3794ff] bg-[#1e2a36]'
+                  : 'border-[#333333] bg-[#1e1e1e]'
+              }`}
+            >
+              <span className="block text-sm text-[#cccccc]">
+                {title}
+                {mode === suggested ? (
+                  <span className="ml-2 text-[11px] text-[#3794ff]">current setting</span>
+                ) : null}
+              </span>
+              <span className="mt-1 block text-[11px] leading-snug text-[#808080]">{detail}</span>
+            </button>
+          ))}
         </div>
 
         <div className="mt-4 flex justify-end">
@@ -127,12 +145,16 @@ export default function Sidebar({
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedProjects, setCollapsedProjects] = useState(() => new Set())
   const [pendingProjectPath, setPendingProjectPath] = useState(null)
+  const [suggestedMode, setSuggestedMode] = useState(null)
 
   const openDirectoryPicker = useCallback(async () => {
     const path = await pickDirectory()
     if (path == null) return
     const trimmed = path.trim()
     if (!trimmed) return
+    // Preselect the mode the folder's own settings file already uses.
+    const { data } = await getFolderSettings(trimmed)
+    setSuggestedMode(data?.has_settings ? (data.sandbox_mode ?? null) : null)
     setPendingProjectPath(trimmed)
   }, [])
 
@@ -333,6 +355,7 @@ export default function Sidebar({
     {pendingProjectPath != null ? (
       <SandboxChoiceModal
         path={pendingProjectPath}
+        suggested={suggestedMode}
         onChoose={handleSandboxChoice}
         onCancel={cancelSandboxChoice}
       />

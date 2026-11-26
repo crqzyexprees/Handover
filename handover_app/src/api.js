@@ -73,6 +73,14 @@ export async function startInstance(projectId, sandboxMode) {
   })
 }
 
+/** Project Settings a folder already carries: `{ has_settings, sandbox_mode }`. */
+export async function getFolderSettings(path) {
+  return request(async () => {
+    const res = await client.get('/api/folders/settings', { params: { path } })
+    return res.data
+  })
+}
+
 export async function getProjectConfig(projectId) {
   return request(async () => {
     const res = await client.get(

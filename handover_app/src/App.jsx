@@ -240,6 +240,21 @@ export default function App() {
     pushToast('Project settings saved', 'info')
   }, [pushToast])
 
+  /** A program in a Docker terminal was stopped for exceeding its Memory Limit. */
+  const handleOutOfMemory = useCallback((instanceId, stats) => {
+    const project = store.projects.find((p) => p.instances.some((i) => i.id === instanceId))
+    const index = project?.instances.findIndex((i) => i.id === instanceId) ?? -1
+    const terminal = index >= 0 ? `Terminal ${index + 1} (Docker)` : 'A Docker terminal'
+    const where = project ? ` in ${getProjectDisplayName(project)}` : ''
+    const limit = stats.mem_limit_mb > 0 ? ` of ${stats.mem_limit_mb} MB` : ''
+    pushToast(
+      `${terminal}${where} ran out of its Memory Limit${limit}; a program was stopped. ` +
+        'Raise the limit in Project Settings, then open a new Docker terminal.',
+      'error',
+      12000,
+    )
+  }, [pushToast, store.projects])
+
   const settingsProject = findProject(store, settingsProjectId)
 
   return (
@@ -308,8 +323,10 @@ export default function App() {
             <TerminalView
               key={instance.id}
               instanceId={instance.id}
+              sandboxMode={instance.sandbox_mode}
               isActive={instance.id === focusedInstanceId}
               onConnectionChange={handlePtyConnectionChange}
+              onOutOfMemory={handleOutOfMemory}
             />
           ))}
         </div>

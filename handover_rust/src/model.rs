@@ -53,6 +53,10 @@ pub struct ResourceStats {
     /// 0 when nothing enforces a limit (native Instances).
     pub mem_limit_mb: f64,
     pub cpu_percent: f64,
+    /// Programs stopped for exceeding the Memory Limit since the Instance
+    /// opened (always 0 for native Instances).
+    #[serde(default)]
+    pub oom_kills: u64,
 }
 
 /// Folder name used as a Project's display name.
@@ -72,8 +76,6 @@ pub struct Project {
     pub path: String,
     #[serde(default)]
     pub name: String,
-    #[serde(default, deserialize_with = "lenient")]
-    pub sandbox_mode: SandboxMode,
     #[serde(default, deserialize_with = "lenient")]
     pub state: ProjectState,
 }

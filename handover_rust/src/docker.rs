@@ -321,8 +321,17 @@ impl DockerRuntime {
             Ok(i) => i,
             Err(_) => return zeros,
         };
+        let oom_kills = inspect
+            .id
+            .as_deref()
+            .and_then(cgroup_oom_kills)
+            .unwrap_or_else(|| {
+                // Docker only says whether it has happened at all.
+                let killed = inspect.state.as_ref().and_then(|s| s.oom_killed);
+                u64::from(killed == Some(true))
+            });
         if inspect.state.and_then(|s| s.status) != Some(ContainerStateStatusEnum::RUNNING) {
-            return zeros;
+            return ResourceStats { oom_kills, ..zeros };
         }
 
         let mut stream = self.docker.stats(
@@ -336,13 +345,14 @@ impl DockerRuntime {
         );
         let stats = match stream.next().await {
             Some(Ok(s)) => s,
-            _ => return zeros,
+            _ => return ResourceStats { oom_kills, ..zeros },
         };
 
         ResourceStats {
             mem_used_mb: mem_used_mb(&stats),
             mem_limit_mb: mem_limit_mb(&stats),
             cpu_percent: cpu_percent(&stats),
+            oom_kills,
         }
     }
 
@@ -406,6 +416,25 @@ fn expand_home(path: &str) -> PathBuf {
         }
     }
     PathBuf::from(path)
+}
+
+/// How many processes the kernel killed in the container's cgroup for
+/// exceeding its memory limit (cgroup v2, systemd or cgroupfs layout).
+fn cgroup_oom_kills(full_id: &str) -> Option<u64> {
+    [
+        format!("/sys/fs/cgroup/system.slice/docker-{full_id}.scope/memory.events"),
+        format!("/sys/fs/cgroup/docker/{full_id}/memory.events"),
+    ]
+    .iter()
+    .find_map(|path| std::fs::read_to_string(path).ok())
+    .and_then(|events| parse_oom_kills(&events))
+}
+
+fn parse_oom_kills(memory_events: &str) -> Option<u64> {
+    memory_events
+        .lines()
+        .find_map(|line| line.strip_prefix("oom_kill "))
+        .and_then(|n| n.trim().parse().ok())
 }
 
 fn parse_mem_bytes(mem_limit: &str) -> i64 {
@@ -531,6 +560,13 @@ mod tests {
             parse_mem_bytes("1.5g"),
             (1.5 * 1024.0 * 1024.0 * 1024.0) as i64
         );
+    }
+
+    #[test]
+    fn oom_kills_come_from_memory_events() {
+        let events = "low 0\nhigh 0\nmax 633\noom 1\noom_kill 2\noom_group_kill 0\n";
+        assert_eq!(parse_oom_kills(events), Some(2));
+        assert_eq!(parse_oom_kills("low 0\n"), None);
     }
 
     #[test]

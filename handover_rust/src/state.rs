@@ -170,7 +170,6 @@ mod tests {
                 id: "project-1".into(),
                 path: "/tmp/project".into(),
                 name: "project".into(),
-                sandbox_mode: Default::default(),
                 state: Default::default(),
             },
         );

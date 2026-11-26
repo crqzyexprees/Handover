@@ -20,7 +20,6 @@ const project = (id, instanceIds = []) => ({
   id,
   path: `/work/${id}`,
   name: id,
-  sandbox_mode: 'docker',
   state: 'active',
   config: config({ project_name: id }),
   instances: instanceIds.map((i) => inst(i, id)),

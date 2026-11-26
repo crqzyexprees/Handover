@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { getInstanceStats } from './api'
+import { hasNewOutOfMemoryKill, memoryStatus } from './memoryLimit.js'
 import './terminalSessionDeps.js'
 import { TerminalSession } from './terminalSession.js'
 import { attachTerminalShortcuts } from './terminalShortcuts.js'
 
 const STATS_POLL_MS = 5000
+/** Hidden Docker terminals are still checked, so an out-of-memory stop is noticed. */
+const HIDDEN_STATS_POLL_MS = 15000
 
 const STATUS_LABEL = {
   connecting: 'Connecting…',
@@ -22,7 +25,13 @@ const STATUS_COLOR = {
  * Thin view over a TerminalSession (one per instanceId, native or docker).
  * When inactive, stay mounted + connected — only hide visually so scrollback survives tab switches.
  */
-export default function TerminalView({ instanceId, isActive = true, onConnectionChange }) {
+export default function TerminalView({
+  instanceId,
+  sandboxMode,
+  isActive = true,
+  onConnectionChange,
+  onOutOfMemory,
+}) {
   const containerRef = useRef(null)
   const sessionRef = useRef(null)
   const isActiveRef = useRef(isActive)
@@ -76,33 +85,49 @@ export default function TerminalView({ instanceId, isActive = true, onConnection
     return () => window.clearTimeout(timer)
   }, [isActive, instanceId])
 
+  const onOutOfMemoryRef = useRef(onOutOfMemory)
   useEffect(() => {
-    if (instanceId == null || instanceId === '' || !isActive) return
+    onOutOfMemoryRef.current = onOutOfMemory
+  }, [onOutOfMemory])
+  // Last stats seen for this Instance, across visible/hidden switches.
+  const lastStatsRef = useRef(null)
+
+  useEffect(() => {
+    if (instanceId == null || instanceId === '') return
+    // Native terminals have no Memory Limit; only the visible one is measured.
+    if (!isActive && sandboxMode === 'native') return
 
     let cancelled = false
 
     const fetchStats = async () => {
       const { data, error } = await getInstanceStats(instanceId)
-      if (!cancelled && data && !error) {
-        setStatsState({ instanceId, data })
+      if (cancelled || !data || error) return
+      if (hasNewOutOfMemoryKill(lastStatsRef.current, data)) {
+        onOutOfMemoryRef.current?.(instanceId, data)
       }
+      lastStatsRef.current = data
+      setStatsState({ instanceId, data })
     }
 
     fetchStats()
-    const intervalId = setInterval(fetchStats, STATS_POLL_MS)
+    const intervalId = setInterval(
+      fetchStats,
+      isActive ? STATS_POLL_MS : HIDDEN_STATS_POLL_MS,
+    )
 
     return () => {
       cancelled = true
       clearInterval(intervalId)
     }
-  }, [instanceId, isActive])
+  }, [instanceId, isActive, sandboxMode])
 
   const stats = statsState?.instanceId === instanceId ? statsState.data : null
 
+  const memory = stats != null ? memoryStatus(stats, sandboxMode) : null
   const memOverLimit =
     stats != null &&
-    stats.mem_limit_mb > 0 &&
-    stats.mem_used_mb / stats.mem_limit_mb > 0.8
+    (memory.outOfMemory ||
+      (stats.mem_limit_mb > 0 && stats.mem_used_mb / stats.mem_limit_mb > 0.8))
 
   // Keep inactive panes sized (absolute fill) instead of display:none so
   // xterm's canvas stays valid; WS/PTY stay open for native and docker alike.
@@ -136,10 +161,7 @@ export default function TerminalView({ instanceId, isActive = true, onConnection
                       memOverLimit ? 'text-[#ef4444]' : 'text-[#808080]'
                     }
                   >
-                    {stats.mem_limit_mb > 0
-                      ? `${stats.mem_used_mb}MB / ${stats.mem_limit_mb}MB`
-                      : `${stats.mem_used_mb}MB`}{' '}
-                    | {stats.cpu_percent}% CPU
+                    {memory.text} | {stats.cpu_percent}% CPU
                   </span>
                 )}
                 {connectionStatus === 'disconnected' ? (
