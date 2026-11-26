@@ -80,6 +80,11 @@ def existing_settings(r):
     r["folder settings preselect native"] = fs == {"has_settings": True, "sandbox_mode": "native"}
     _, p = http("POST", "/api/projects", {"path": d, "sandbox_mode": "native"})
     r["adding keeps the team settings file"] = open(cfg).read() == team and p["config"]["mem_limit"] == "4g"
+    open(cfg, "w").write("sandbox_mode: native\nmem_limit: [oops\n")
+    st, err = http("POST", "/api/instances/start", {"project_id": p["id"]})
+    r["broken settings file blocks with its line"] = st == 422 and "at line" in err.get("detail", "")
+    _, listed = http("GET", "/api/projects")
+    r["project list flags the broken file"] = any(x.get("settings_error") for x in listed if x["id"] == p["id"])
     http("POST", f"/api/projects/{p['id']}/unload")
 
 async def docker(r):
@@ -116,7 +121,8 @@ async def main():
     r = {}
     await native(r)
     existing_settings(r)
-    await docker(r)
+    if not os.environ.get("HANDOVER_E2E_NATIVE_ONLY"):
+        await docker(r)
     for k, v in r.items(): print(("PASS " if v else "FAIL ") + k)
     sys.exit(0 if all(r.values()) else 1)
 asyncio.run(main())

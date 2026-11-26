@@ -196,7 +196,8 @@ HANDOVER_VERBOSE=1 RUST_LOG=info npm run dev:tauri
 Backend unit tests: `cd handover_rust && cargo test`. Live end-to-end checks
 against a real backend, with native shells and Docker (needs Docker, the
 `handover-base:latest` image and Python's `websockets`):
-`handover_rust/e2e/run.sh`.
+`handover_rust/e2e/run.sh`. `--native-only` skips the Docker checks (this
+is what CI runs).
 
 ## License
 

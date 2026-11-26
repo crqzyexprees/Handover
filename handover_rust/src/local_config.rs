@@ -12,7 +12,37 @@ pub fn config_yml_path(project_path: &str) -> PathBuf {
     Path::new(project_path).join(".handover/config.yml")
 }
 
-/// Settings present in the project's config file (absent/invalid keys are `None`).
+/// The project's settings file exists but isn't valid YAML. The user has to
+/// fix it (or save Project Settings to rewrite it); its settings are never
+/// silently ignored.
+#[derive(Debug)]
+pub struct InvalidSettingsFile(pub String);
+
+impl std::fmt::Display for InvalidSettingsFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for InvalidSettingsFile {}
+
+fn invalid_settings(e: &serde_norway::Error) -> InvalidSettingsFile {
+    let full = e.to_string();
+    // "did not find expected ']' at line 3 column 1, while parsing ..." → the
+    // reason alone; the line comes from the error's location.
+    let reason = full.split(" at line ").next().unwrap_or(&full).trim();
+    let at = e
+        .location()
+        .map(|l| format!(" at line {}", l.line()))
+        .unwrap_or_default();
+    InvalidSettingsFile(format!(
+        "This project's settings file .handover/config.yml has a mistake{at}: {reason}. \
+         Fix the file, or save Project Settings to rewrite it."
+    ))
+}
+
+/// Settings present in the project's config file (absent/invalid keys are
+/// `None`). A file that isn't valid YAML fails with [`InvalidSettingsFile`].
 pub async fn read_local_config(project_path: &str) -> Result<Option<ProjectConfigPatch>> {
     let path = config_yml_path(project_path);
     if !fs::try_exists(&path).await.unwrap_or(false) {
@@ -24,8 +54,7 @@ pub async fn read_local_config(project_path: &str) -> Result<Option<ProjectConfi
     if content.trim().is_empty() {
         return Ok(None);
     }
-    let patch = serde_norway::from_str(&content)
-        .with_context(|| format!("failed to parse {}", path.display()))?;
+    let patch = serde_norway::from_str(&content).map_err(|e| invalid_settings(&e))?;
     Ok(Some(patch))
 }
 
@@ -61,6 +90,25 @@ pub async fn effective_config(project_path: &str, stored: ProjectConfig) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_broken_file_is_a_plain_message_with_its_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_str().unwrap();
+        std::fs::create_dir_all(dir.path().join(".handover")).unwrap();
+        std::fs::write(
+            config_yml_path(path),
+            "sandbox_mode: native\nmem_limit: [oops\n",
+        )
+        .unwrap();
+        let err = read_local_config(path).await.unwrap_err();
+        let invalid = err
+            .downcast_ref::<InvalidSettingsFile>()
+            .expect("typed error");
+        assert!(invalid.0.contains(".handover/config.yml"), "{invalid}");
+        assert!(invalid.0.contains("at line "), "{invalid}");
+        assert!(!invalid.0.contains(path), "no absolute paths: {invalid}");
+    }
     use crate::model::{HandoffMethod, SandboxMode};
 
     #[tokio::test]

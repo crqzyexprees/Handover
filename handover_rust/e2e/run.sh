@@ -2,9 +2,15 @@
 # Live end-to-end checks against a real backend (native shells and Docker).
 # Needs: Docker running, the handover-base:latest image and python3; the
 # `websockets` package is put in e2e/.venv on first run.
-# Usage: handover_rust/e2e/run.sh
+# Usage: handover_rust/e2e/run.sh [--native-only]
+#   --native-only  skip every Docker check (no Docker or image needed; CI)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+modes="native docker"
+if [ "${1:-}" = "--native-only" ]; then
+  export HANDOVER_E2E_NATIVE_ONLY=1
+  modes="native"
+fi
 cd "$here/.."
 py=python3
 if ! "$py" -c "import websockets" 2>/dev/null; then
@@ -25,7 +31,7 @@ for _ in $(seq 1 50); do curl -sf "http://127.0.0.1:$port/" >/dev/null && break;
 
 failed=0
 "$py" "$here/e2e_basic.py" "$port" "$work" || failed=1
-for mode in native docker; do
+for mode in $modes; do
   "$py" "$here/smoke_persist.py" "$port" "$work" "$mode" || failed=1
 done
 "$py" "$here/lifecycle.py" "$bin" "$work" || failed=1

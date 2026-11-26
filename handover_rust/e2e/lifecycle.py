@@ -55,6 +55,9 @@ check("ping reports one shell", api(18802, "GET", "/api/ping")["shells"] == 1)
 api(18802, "DELETE", f"/api/instances/{iid}")
 check("after last shell ends, idle exit happens", wait_exit(p, 12))
 
+if os.environ.get("HANDOVER_E2E_NATIVE_ONLY"):
+    sys.exit(0 if ok else 1)
+
 # 3. A docker Instance with no shell attached still blocks idle exit.
 p = start(18804, 2)
 os.makedirs(f"{ROOT}/life3", exist_ok=True)

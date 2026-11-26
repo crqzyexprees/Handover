@@ -36,6 +36,23 @@ jobs:
       # Uses a fake sandbox, so no Docker is needed.
       - run: cargo test --locked
 
+  e2e-native:
+    name: Backend live checks (native terminals)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: handover_rust
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Real backend, real shells; the Docker checks need the sandbox image
+      # and run locally (handover_rust/e2e/run.sh).
+      - run: handover_rust/e2e/run.sh --native-only
+
   frontend:
     name: Frontend (lint, test, build)
     runs-on: ubuntu-24.04

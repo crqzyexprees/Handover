@@ -286,6 +286,17 @@ export default function Sidebar({
                   >
                     {title}
                   </button>
+                  {project.settings_error ? (
+                    <button
+                      type="button"
+                      title={project.settings_error}
+                      aria-label="This project's settings file has a mistake"
+                      onClick={() => onOpenSettings(pid)}
+                      className="shrink-0 rounded px-1 text-[11px] text-yellow-400 hover:bg-[#2a2d2e]"
+                    >
+                      ⚠
+                    </button>
+                  ) : null}
                   <span
                     className="shrink-0 rounded px-1 text-[10px] text-[#666666]"
                     title="Default sandbox for new terminals"

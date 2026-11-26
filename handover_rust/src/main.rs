@@ -129,6 +129,9 @@ fn project_err(e: ProjectError) -> Response {
             api_err(StatusCode::NOT_FOUND, e.to_string())
         }
         ProjectError::Sandbox(e) => sandbox_err(e),
+        ProjectError::InvalidSettings(message) => {
+            api_err(StatusCode::UNPROCESSABLE_ENTITY, message)
+        }
         ProjectError::Storage(_) => api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
@@ -968,6 +971,50 @@ mod tests {
             assert_eq!(status, StatusCode::OK, "{p}");
             p["id"].as_str().unwrap().to_string()
         }
+    }
+
+    #[tokio::test]
+    async fn a_broken_settings_file_blocks_with_a_plain_message() {
+        let h = harness(FakeSandbox::default()).await;
+        let pid = h.create_project().await;
+        std::fs::write(
+            h.project_dir.join(".handover/config.yml"),
+            "sandbox_mode: native\nmem_limit: [oops\n",
+        )
+        .unwrap();
+
+        let (status, body) = h
+            .call("POST", "/api/instances/start", json!({ "project_id": pid }))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let detail = body["detail"].as_str().unwrap();
+        assert!(
+            detail.starts_with(
+                "This project's settings file .handover/config.yml has a mistake at line"
+            ),
+            "{detail}"
+        );
+
+        let (status, _) = h
+            .call("GET", &format!("/api/projects/{pid}/config"), Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+        // The list keeps the project, flagged.
+        let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
+        assert_eq!(list[0]["settings_error"].as_str(), Some(detail));
+
+        // Saving Project Settings rewrites the file and clears the error.
+        let (status, _) = h
+            .call(
+                "PUT",
+                &format!("/api/projects/{pid}/config"),
+                json!({ "project_name": "Fixed", "sandbox_mode": "native" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
+        assert!(list[0].get("settings_error").is_none());
     }
 
     #[tokio::test]

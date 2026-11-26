@@ -125,7 +125,11 @@ export default function ProjectSettings({
     void api.getProjectConfig(focusedProjectId).then(({ data, error }) => {
       if (ignore || editedRef.current) return
       if (error) {
-        setErrorText('Could not load the latest project settings.')
+        setErrorText(
+          typeof error.detail === 'string'
+            ? error.detail
+            : 'Could not load the latest project settings.',
+        )
         return
       }
       setFormConfig(formFromConfig(data, fallbackName))

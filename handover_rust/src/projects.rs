@@ -38,7 +38,19 @@ pub enum ProjectError {
     ProjectNotFound,
     InstanceNotFound,
     Sandbox(SandboxError),
+    /// The project's settings file needs fixing by the user.
+    InvalidSettings(String),
     Storage(anyhow::Error),
+}
+
+impl ProjectError {
+    /// A settings-file mistake is the user's to fix; anything else is ours.
+    fn from_settings(e: anyhow::Error) -> Self {
+        match e.downcast_ref::<local_config::InvalidSettingsFile>() {
+            Some(invalid) => Self::InvalidSettings(invalid.0.clone()),
+            None => Self::Storage(e),
+        }
+    }
 }
 
 impl std::fmt::Display for ProjectError {
@@ -47,6 +59,7 @@ impl std::fmt::Display for ProjectError {
             Self::ProjectNotFound => write!(f, "Project not found"),
             Self::InstanceNotFound => write!(f, "Instance not found"),
             Self::Sandbox(e) => write!(f, "{e}"),
+            Self::InvalidSettings(message) => f.write_str(message),
             Self::Storage(e) => write!(f, "{e:#}"),
         }
     }
@@ -68,6 +81,10 @@ pub struct ProjectView {
     pub project: Project,
     pub config: ProjectConfig,
     pub instances: Vec<Instance>,
+    /// Set when the project's settings file is broken; `config` is then the
+    /// last saved copy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings_error: Option<String>,
 }
 
 /// One Instance in a Project's resource report.
@@ -249,7 +266,7 @@ impl Projects {
         };
         local_config::effective_config(&project.path, stored)
             .await
-            .map_err(ProjectError::Storage)
+            .map_err(ProjectError::from_settings)
     }
 
     fn view(mut project: Project, config: ProjectConfig, instances: Vec<Instance>) -> ProjectView {
@@ -258,6 +275,7 @@ impl Projects {
             project,
             config,
             instances,
+            settings_error: None,
         }
     }
 
@@ -272,14 +290,19 @@ impl Projects {
         };
         let mut out = Vec::with_capacity(entries.len());
         for (project, stored, instances) in entries {
-            let config = match local_config::effective_config(&project.path, stored.clone()).await {
-                Ok(c) => c,
-                Err(e) => {
-                    warn!("ignoring unreadable config.yml for {}: {e:#}", project.path);
-                    stored
-                }
-            };
-            out.push(Self::view(project, config, instances));
+            // The list still shows the project with its last saved settings,
+            // but says why they may be out of date.
+            let (config, settings_error) =
+                match local_config::effective_config(&project.path, stored.clone()).await {
+                    Ok(c) => (c, None),
+                    Err(e) => {
+                        warn!("unreadable config.yml for {}: {e:#}", project.path);
+                        (stored, Some(ProjectError::from_settings(e).to_string()))
+                    }
+                };
+            let mut view = Self::view(project, config, instances);
+            view.settings_error = settings_error;
+            out.push(view);
         }
         out
     }
