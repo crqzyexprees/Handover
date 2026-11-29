@@ -303,18 +303,6 @@ async fn put_terminal_preferences(
     get_terminal_preferences(State(ctx)).await
 }
 
-async fn get_config(State(ctx): State<ServerCtx>) -> Json<Value> {
-    Json(ctx.projects.app_config().await)
-}
-
-async fn update_config(
-    State(ctx): State<ServerCtx>,
-    Json(patch): Json<BTreeMap<String, Value>>,
-) -> Json<Value> {
-    ctx.projects.update_app_config(patch).await;
-    Json(json!({ "status": "ok" }))
-}
-
 /// Projects with their effective config and open instances, so a reopened
 /// window can re-attach to terminals whose shells kept running.
 async fn list_projects(State(ctx): State<ServerCtx>) -> Json<Vec<ProjectView>> {
@@ -764,7 +752,6 @@ fn app(ctx: ServerCtx, token: auth::AuthToken) -> Router {
         .route("/api/ping", get(ping))
         .route("/api/shutdown", post(shutdown))
         .route("/api/health/docker", get(docker_health))
-        .route("/api/config", get(get_config).put(update_config))
         .route(
             "/api/terminal-preferences",
             get(get_terminal_preferences).put(put_terminal_preferences),
@@ -1045,6 +1032,19 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
         assert!(list[0].get("settings_error").is_none());
+    }
+
+    #[tokio::test]
+    async fn app_settings_change_only_through_terminal_preferences() {
+        let h = harness(FakeSandbox::default()).await;
+        let (status, _) = h
+            .call(
+                "PUT",
+                "/api/config",
+                json!({ "terminal": { "shell": "fish" } }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

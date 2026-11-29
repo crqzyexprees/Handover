@@ -1,7 +1,7 @@
-/** Last segment of a path (Windows or POSIX). */
+/** Last segment of a path. */
 export function folderNameFromPath(path) {
   if (path == null || path === '') return 'Unknown'
-  const s = String(path).replace(/\\/g, '/').replace(/\/+$/, '')
+  const s = String(path).replace(/\/+$/, '')
   const parts = s.split('/').filter(Boolean)
   return parts.length ? parts[parts.length - 1] : 'Unknown'
 }

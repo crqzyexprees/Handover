@@ -20,20 +20,14 @@ function sidecarTargetTriple() {
 
   if (process.platform === 'linux') return `${arch}-unknown-linux-gnu`
   if (process.platform === 'darwin') return `${arch}-apple-darwin`
-  if (process.platform === 'win32') return `${arch}-pc-windows-msvc`
 
   throw new Error(`Unsupported platform for Tauri sidecar: ${process.platform}`)
 }
 
-const isWindows = process.platform === 'win32'
-const binaryName = `handover-backend${isWindows ? '.exe' : ''}`
-const source = join(repoRoot, 'handover_rust', 'target', profile, binaryName)
+const source = join(repoRoot, 'handover_rust', 'target', profile, 'handover-backend')
 const targetTriple = sidecarTargetTriple()
 const destDir = join(appRoot, 'src-tauri', 'binaries')
-const dest = join(
-  destDir,
-  `handover-backend-${targetTriple}${isWindows ? '.exe' : ''}`,
-)
+const dest = join(destDir, `handover-backend-${targetTriple}`)
 
 if (!existsSync(source)) {
   const buildHint =
@@ -47,8 +41,6 @@ if (!existsSync(source)) {
 
 mkdirSync(destDir, { recursive: true })
 copyFileSync(source, dest)
-if (!isWindows) {
-  chmodSync(dest, 0o755)
-}
+chmodSync(dest, 0o755)
 
 console.log(`Sidecar ready: ${dest}`)

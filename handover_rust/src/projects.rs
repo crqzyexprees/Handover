@@ -14,7 +14,7 @@
 //! - Closing an Instance ends its shell before tearing down its Sandbox, and
 //!   a shell that was still starting can't outlive it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -719,10 +719,6 @@ impl Projects {
 
     // ── App settings ───────────────────────────────────────────────────────
 
-    pub async fn app_config(&self) -> Value {
-        self.inner.read().await.app_config.clone()
-    }
-
     /// The user's Terminal Preferences for new Instances.
     pub async fn terminal_preferences(&self) -> TerminalPreferences {
         TerminalPreferences::from_app_config(&self.inner.read().await.app_config)
@@ -738,16 +734,6 @@ impl Projects {
             }
         }
         self.persist_or_warn("updating Terminal Preferences").await;
-    }
-
-    pub async fn update_app_config(&self, patch: BTreeMap<String, Value>) {
-        {
-            let mut inner = self.inner.write().await;
-            if let Some(base) = inner.app_config.as_object_mut() {
-                base.extend(patch);
-            }
-        }
-        self.persist_or_warn("updating app settings").await;
     }
 }
 

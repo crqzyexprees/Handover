@@ -40,6 +40,12 @@ Host auth/config is copied in at container start (`~/.claude`, `~/.codex`,
 rebuild this image whenever you want newer Claude / Codex / Cursor versions in
 Docker.
 
+Everything else the image downloads is pinned (see the `ARG` lines in
+[`Dockerfile.base`](Dockerfile.base)): Starship and atuin to exact releases
+with SHA-256 checksums, and Node.js to NodeSource's apt repository with a
+fixed signing-key fingerprint. A rebuild fails rather than install something
+else. To update one, change its version and checksums together.
+
 ```bash
 ./handover/docker/build-base.sh
 ```

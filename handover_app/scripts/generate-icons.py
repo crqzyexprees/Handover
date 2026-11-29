@@ -72,20 +72,6 @@ def icon_png(image, size: int, resample) -> bytes:
     return png_bytes(image, size, resample)
 
 
-def write_ico(path: Path, pngs: list[tuple[int, bytes]]) -> None:
-    header = struct.pack("<HHH", 0, 1, len(pngs))
-    offset = 6 + 16 * len(pngs)
-    entries = []
-    payload = []
-    for size, data in pngs:
-        dim = 0 if size >= 256 else size
-        entries.append(
-            struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset)
-        )
-        payload.append(data)
-        offset += len(data)
-    path.write_bytes(header + b"".join(entries) + b"".join(payload))
-
 
 def write_icns(path: Path, pngs: list[tuple[str, bytes]]) -> None:
     chunks = []
@@ -121,10 +107,6 @@ def generate_from_source() -> bool:
     public_dir.mkdir(parents=True, exist_ok=True)
     (public_dir / "favicon.png").write_bytes(icon_pngs[128])
 
-    write_ico(
-        ROOT / "icon.ico",
-        [(16, icon_pngs[16]), (32, icon_pngs[32]), (48, icon_pngs[48]), (256, icon_pngs[256])],
-    )
     write_icns(
         ROOT / "icon.icns",
         # The PNG-based types iconutil writes: 1x and @2x for each size.
@@ -149,7 +131,6 @@ def generate_fallback() -> None:
     write_solid_png(ROOT / "32x32.png", 32, 32)
     write_solid_png(ROOT / "128x128.png", 128, 128)
     write_solid_png(ROOT / "128x128@2x.png", 256, 256)
-    write_ico(ROOT / "icon.ico", [(32, (ROOT / "32x32.png").read_bytes())])
     write_icns(ROOT / "icon.icns", [("ic09", (ROOT / "icon.png").read_bytes())])
 
 

@@ -141,13 +141,14 @@ Build release packages on the target OS:
 - Linux: build on Linux for AppImage output.
 - macOS: build on macOS for `.app`/`.dmg` output. `npm run icons` generates
   a full `icon.icns` (16–1024px, 1x and @2x) from `icon-source.png`.
-- Windows: build on Windows with the Rust MSVC toolchain and Visual Studio
-  Build Tools installed. See [`WINDOWS_BUILD.md`](WINDOWS_BUILD.md) for the full guide.
+- Windows: **not supported.** The backend is Unix-only (bash/zsh shells,
+  Unix users and permissions, the Docker sandbox's user mapping), so it
+  doesn't build for Windows.
 
-Docker mode requires Docker Desktop on macOS and Windows.
+Docker mode requires Docker Desktop on macOS.
 
-For public macOS or Windows distribution, code signing is recommended to avoid
-Gatekeeper, SmartScreen, and installer trust warnings.
+For public macOS distribution, code signing is recommended to avoid
+Gatekeeper warnings.
 
 ## Browser-only dev
 

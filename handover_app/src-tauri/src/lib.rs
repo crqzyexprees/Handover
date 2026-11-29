@@ -190,12 +190,10 @@ fn write_private(path: &Path, contents: &str) -> Result<()> {
 /// The bundled backend binary (Tauri places sidecars next to the app binary).
 fn bundled_backend() -> Result<PathBuf> {
     let exe = std::env::current_exe().context("cannot locate the app binary")?;
-    let name = if cfg!(windows) {
-        "handover-backend.exe"
-    } else {
-        "handover-backend"
-    };
-    let path = exe.parent().context("app binary has no folder")?.join(name);
+    let path = exe
+        .parent()
+        .context("app binary has no folder")?
+        .join("handover-backend");
     anyhow::ensure!(
         path.is_file(),
         "handover-backend not found at {}; run scripts/prepare-backend-sidecar.sh",
@@ -325,15 +323,6 @@ fn spawn_backend(data_dir: &Path, port: u16, token: &str) -> Result<u32> {
     // Own process group: a Ctrl-C or hangup aimed at the app doesn't reach it.
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-    #[cfg(windows)]
-    {
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        std::os::windows::process::CommandExt::creation_flags(
-            &mut cmd,
-            CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
-        );
-    }
     let mut child = cmd.spawn().context("failed to start handover-backend")?;
     let pid = child.id();
     // Reap it if it exits while the app is open; never kill it.
