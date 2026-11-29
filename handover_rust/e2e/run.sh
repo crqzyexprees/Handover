@@ -36,6 +36,14 @@ printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' >"$work/home/.bash_profile"
 mkdir -p "$work/home/.config/atuin" "$work/home/.local/share/atuin"
 printf '# e2e\n' >"$work/home/.config/atuin/config.toml"
 printf 'secret history\n' >"$work/home/.local/share/atuin/history.db"
+# AI CLIs: Docker terminals get their logins and skills, never history.
+mkdir -p "$work/home/.claude/skills/demo" "$work/home/.claude/projects" "$work/home/.codex/skills" "$work/home/.codex/sessions"
+printf '{}\n' >"$work/home/.claude/.credentials.json"
+printf '# demo\n' >"$work/home/.claude/skills/demo/SKILL.md"
+printf 'old transcript\n' >"$work/home/.claude/projects/t.jsonl"
+printf '{}\n' >"$work/home/.codex/auth.json"
+printf 'old session\n' >"$work/home/.codex/sessions/s.jsonl"
+printf '{"userID":"e2e","projects":{"/secret":{}}}\n' >"$work/home/.claude.json"
 HOME="$work/home" HANDOVER_STATE_PATH="$work/state.json" "$bin" --host 127.0.0.1 --port "$port" \
   >"$work/backend.log" 2>&1 &
 backend=$!

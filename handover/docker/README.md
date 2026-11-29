@@ -30,15 +30,24 @@ tool your setup starts prints "command not found" and the shell carries on.
 
 **Secrets:** API keys and auth files are **not** baked into the image and must
 never be committed. At container start Handover may forward host env vars
-(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and copy host config dirs into the
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and copy the CLIs' logins into the
 ephemeral sandbox only.
 
-Host auth/config is copied in at container start (`~/.claude`, `~/.codex`,
-`~/.cursor`, `~/.config/cursor`, etc.). Absolute symlinks inside those dirs
-(e.g. Codex `packages/app-server-daemon/current`) are rewritten to the sandbox
-`$HOME` so tools keep working. **CLI binaries are not shared from the host** —
-rebuild this image whenever you want newer Claude / Codex / Cursor versions in
-Docker.
+Each Docker terminal gets the AI CLIs' **logins and skills, nothing else**,
+copied in as it starts:
+
+| CLI | Login | Skills |
+|-----|-------|--------|
+| Claude Code | `~/.claude/.credentials.json`, and only the account fields of `~/.claude.json` | `~/.claude/skills` |
+| Codex | `~/.codex/auth.json` | `~/.codex/skills` |
+| Cursor | `~/.config/cursor/auth.json`, and only the account field of `~/.cursor/cli-config.json` | `~/.cursor/skills`, `~/.cursor/skills-cursor` |
+
+History, sessions, transcripts, memories, caches, logs and plugins stay on
+your computer, so an AI in one project's sandbox can't read your other
+projects' conversations. Whatever a CLI writes inside the sandbox stays there
+and is gone with the container, including a refreshed login. **CLI binaries
+are not shared from the host** — rebuild this image whenever you want newer
+Claude / Codex / Cursor versions in Docker.
 
 Everything else the image downloads is pinned (see the `ARG` lines in
 [`Dockerfile.base`](Dockerfile.base)): Starship and atuin to exact releases

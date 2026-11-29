@@ -82,31 +82,67 @@ fn env_file_contents<'a>(vars: impl IntoIterator<Item = (&'a str, &'a str)>) -> 
     out
 }
 
-const CONFIG_MOUNTS: &[(&str, &str)] = &[
-    ("~/.claude", ".claude"),
-    ("~/.codex", ".codex"),
-    ("~/.cursor", ".cursor"),
-    ("~/.config/cursor", ".config/cursor"),
-    ("~/.antigravity", ".antigravity"),
-    ("~/.gemini", ".gemini"),
-    ("~/.config/claude-code", ".config/claude-code"),
-    ("~/.config/claude", ".config/claude"),
+// What a Docker Instance gets of the AI CLIs in the image: each one's login
+// and skills, nothing else. History, sessions, transcripts, caches, logs and
+// the CLIs' own program files stay on the host; whatever a CLI writes in the
+// sandbox stays there and goes with the container.
+
+/// Skill folders (host path under `~`, place in the sandbox home).
+const SKILL_DIRS: &[(&str, &str)] = &[
+    ("~/.claude/skills", ".claude/skills"),
+    ("~/.codex/skills", ".codex/skills"),
+    ("~/.cursor/skills", ".cursor/skills"),
+    ("~/.cursor/skills-cursor", ".cursor/skills-cursor"),
 ];
 
-const CONFIG_FILE_MOUNTS: &[(&str, &str)] = &[("~/.claude.json", ".claude.json")];
+/// Login files, copied whole.
+const LOGIN_FILES: &[(&str, &str)] = &[
+    ("~/.claude/.credentials.json", ".claude/.credentials.json"),
+    ("~/.codex/auth.json", ".codex/auth.json"),
+    ("~/.config/cursor/auth.json", ".config/cursor/auth.json"),
+];
+
+/// Settings files that also hold a CLI's account: only these keys are kept,
+/// so per-project history and other state in the same file stay behind.
+const LOGIN_FIELDS: &[(&str, &str, &[&str])] = &[
+    (
+        "~/.claude.json",
+        ".claude.json",
+        &[
+            "oauthAccount",
+            "userID",
+            "hasCompletedOnboarding",
+            "lastOnboardingVersion",
+        ],
+    ),
+    (
+        "~/.cursor/cli-config.json",
+        ".cursor/cli-config.json",
+        &["authInfo", "version"],
+    ),
+];
+
+/// `json` reduced to `keys`; None when it isn't a JSON object.
+fn login_fields(json: &str, keys: &[&str]) -> Option<String> {
+    let serde_json::Value::Object(all) = serde_json::from_str(json).ok()? else {
+        return None;
+    };
+    let kept: serde_json::Map<_, _> = all
+        .into_iter()
+        .filter(|(k, _)| keys.contains(&k.as_str()))
+        .collect();
+    serde_json::to_string_pretty(&kept).ok()
+}
 
 fn copy_config_cmd() -> String {
-    // Host tool dirs (especially ~/.codex) contain absolute symlinks into the
-    // host home (e.g. packages/app-server-daemon/current -> /home/USER/.codex/...).
-    // After copying into /home/sandbox those links break Codex/Claude. Rewrite
-    // them to $HOME, drop host-only runtime state, and point ~/.local at the
-    // image-installed Claude (native installer layout).
+    // Copied skills and Shell Config can hold absolute symlinks into the host
+    // home, which break under /home/sandbox: rewrite them to $HOME. Then
+    // point ~/.local at the image-installed Claude (native installer layout).
     // Auth files from the host are copied into the ephemeral container only —
     // never baked into the image and never committed to git.
     format!(
         r#"if [ -d {CONFIG_STAGING_DIR} ]; then
   cp -a {CONFIG_STAGING_DIR}/. "$HOME/" 2>/dev/null || true
-  rm -rf "$HOME/.codex/tmp" "$HOME/.codex/app-server-daemon" 2>/dev/null || true
   find "$HOME" -type l 2>/dev/null | while IFS= read -r link; do
     target=$(readlink "$link" 2>/dev/null || true)
     case "$target" in
@@ -158,6 +194,12 @@ impl DockerRuntime {
     /// Deletes an instance's secret env file (after its container is gone).
     pub fn forget_instance(&self, instance_id: &str) {
         let _ = std::fs::remove_file(self.env_file_path(instance_id));
+        let _ = std::fs::remove_dir_all(self.login_dir_path(instance_id));
+    }
+
+    /// Where an instance's trimmed login files are written (owner-only).
+    fn login_dir_path(&self, instance_id: &str) -> PathBuf {
+        self._nss_dir.path().join(format!("login-{instance_id}"))
     }
 
     pub async fn ping(&self) -> Result<()> {
@@ -210,7 +252,7 @@ impl DockerRuntime {
 
         let shell_dirs = own_shell_config.map(Shell::config_dirs).unwrap_or(&[]);
         let shell_files = own_shell_config.map(Shell::config_files).unwrap_or(&[]);
-        for (host, rel) in CONFIG_MOUNTS.iter().chain(shell_dirs) {
+        for (host, rel) in SKILL_DIRS.iter().chain(shell_dirs) {
             let expanded = expand_home(host);
             if expanded.is_dir() {
                 binds.push(format!(
@@ -221,7 +263,25 @@ impl DockerRuntime {
                 ));
             }
         }
-        for (host, rel) in CONFIG_FILE_MOUNTS.iter().chain(shell_files) {
+        let login_dir = self.login_dir_path(instance_id);
+        for (i, (host, rel, keys)) in LOGIN_FIELDS.iter().enumerate() {
+            let Some(trimmed) = std::fs::read_to_string(expand_home(host))
+                .ok()
+                .and_then(|json| login_fields(&json, keys))
+            else {
+                continue;
+            };
+            std::fs::create_dir_all(&login_dir)?;
+            let path = login_dir.join(format!("{i}.json"));
+            write_private_file(&path, &trimmed)?;
+            binds.push(format!(
+                "{}:{}/{}:ro,z",
+                path.display(),
+                CONFIG_STAGING_DIR,
+                rel
+            ));
+        }
+        for (host, rel) in LOGIN_FILES.iter().chain(shell_files) {
             let expanded = expand_home(host);
             if expanded.is_file() {
                 binds.push(format!(
@@ -613,6 +673,21 @@ mod tests {
             parse_mem_bytes("1.5g"),
             (1.5 * 1024.0 * 1024.0 * 1024.0) as i64
         );
+    }
+
+    #[test]
+    fn login_fields_keep_the_account_and_drop_history() {
+        let host = r#"{"oauthAccount":{"emailAddress":"a@b"},"userID":"u",
+            "projects":{"/home/me/secret":{"history":["prompt"]}},"tipsHistory":{}}"#;
+        let kept: serde_json::Value =
+            serde_json::from_str(&login_fields(host, &["oauthAccount", "userID"]).unwrap())
+                .unwrap();
+        assert_eq!(
+            kept,
+            serde_json::json!({ "oauthAccount": { "emailAddress": "a@b" }, "userID": "u" })
+        );
+        assert_eq!(login_fields("[1, 2]", &["x"]), None);
+        assert_eq!(login_fields("not json", &["x"]), None);
     }
 
     #[test]

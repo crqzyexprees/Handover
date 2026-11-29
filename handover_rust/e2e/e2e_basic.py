@@ -191,6 +191,9 @@ async def docker(r):
         st, _ = http("GET", f"/api/projects/{pid_}/resources")
         r["resources endpoint"] = st == 200
         r["no out-of-memory kills yet"] = stats.get("oom_kills") == 0
+        await ws.send('echo "CL=$(ls -A ~/.claude | tr "\\n" ,) CX=$(ls -A ~/.codex | tr "\\n" ,) CJ=$(grep -c projects ~/.claude.json)" LO""GIN_END\r')
+        out = await read_until(ws, "LOGIN_END", 10)
+        r["docker gets AI logins and skills, never history"] = "CL=.credentials.json,skills, CX=auth.json,skills, CJ=0 LOGIN_END" in out
         await ws.send('python3 -c "b=bytearray(1536*1024*1024)"; echo "OO""M_DONE"\r')
         await read_until(ws, "OOM_DONE", 30)
         st, stats = http("GET", f"/api/instances/{iid}/stats")
