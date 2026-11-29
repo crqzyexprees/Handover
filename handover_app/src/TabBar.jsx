@@ -141,26 +141,9 @@ export default function TabBar({
         </button>
         {showCreateMenu ? (
           <div className="absolute right-0 top-full z-50 mt-1 min-w-[190px] rounded-sm border border-[#333333] bg-[#1e1e1e] p-2 shadow-xl">
-            <div className="mb-2 text-[11px] font-medium text-[#808080]">Open as:</div>
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={() => void handleStart('docker')}
-                className="rounded-sm border border-[#333333] px-2 py-1 text-left text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
-              >
-                Sandboxed (Docker)
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleStart('native')}
-                className="rounded-sm border border-[#333333] px-2 py-1 text-left text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
-              >
-                Native (Host)
-              </button>
-            </div>
             {terminalPrefs ? (
               <>
-                <div className="mt-3 mb-1 text-[11px] font-medium text-[#808080]">Shell:</div>
+                <div className="mb-1 text-[11px] font-medium text-[#808080]">Shell:</div>
                 <div className="flex gap-1" role="radiogroup" aria-label="Shell for new terminals">
                   {SHELLS.map((shell) => {
                     const selected = terminalPrefs.shell === shell
@@ -191,12 +174,29 @@ export default function TabBar({
                     setShowCreateMenu(false)
                     onOpenTerminalPreferences()
                   }}
-                  className="mt-2 w-full text-left text-[11px] text-[#3794ff] hover:underline"
+                  className="mt-1.5 mb-3 w-full text-left text-[11px] text-[#3794ff] hover:underline"
                 >
                   Terminal Preferences…
                 </button>
               </>
             ) : null}
+            <div className="mb-2 text-[11px] font-medium text-[#808080]">Open as:</div>
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => void handleStart('docker')}
+                className="rounded-sm border border-[#333333] px-2 py-1 text-left text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+              >
+                Sandboxed (Docker)
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleStart('native')}
+                className="rounded-sm border border-[#333333] px-2 py-1 text-left text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+              >
+                Native (Host)
+              </button>
+            </div>
           </div>
         ) : null}
       </div>

@@ -39,7 +39,7 @@ const TOAST_VARIANT_CLASS = {
 
 function ToastStack({ toasts }) {
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-2">
+    <div className="pointer-events-none fixed bottom-9 right-4 z-50 flex max-w-sm flex-col gap-2">
       {toasts.map((t) => (
         <div
           key={t.id}

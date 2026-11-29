@@ -59,7 +59,10 @@ export function memoryStatus(stats, sandboxMode) {
   if (sandboxMode === 'native') text = `${used} · no limit`
   else if (stats.mem_limit_mb > 0) text = `${used} / ${stats.mem_limit_mb}MB`
   else text = used
-  return { text: outOfMemory ? `${text} · out of memory` : text, outOfMemory }
+  // A count since the terminal opened, not current usage: say what happened.
+  const kills = stats.oom_kills ?? 0
+  const stopped = `${kills} ${kills === 1 ? 'program' : 'programs'} stopped (out of memory)`
+  return { text: outOfMemory ? `${text} · ${stopped}` : text, outOfMemory }
 }
 
 /** True when `next` stats show a kill that `previous` hadn't. */

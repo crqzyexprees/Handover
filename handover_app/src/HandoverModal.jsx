@@ -168,7 +168,7 @@ export default function HandoverModal({
 
         <fieldset className="mt-4 rounded border border-[#333333] p-3">
           <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-[#808080]">
-            Handover Method
+            Handoff Method
           </legend>
           <div className="mt-2 flex flex-col gap-3 text-sm">
             <label className="flex cursor-pointer items-start gap-2">

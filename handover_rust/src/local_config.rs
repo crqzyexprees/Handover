@@ -26,14 +26,17 @@ impl std::fmt::Display for InvalidSettingsFile {
 
 impl std::error::Error for InvalidSettingsFile {}
 
-fn invalid_settings(e: &serde_norway::Error) -> InvalidSettingsFile {
+fn invalid_settings(e: &serde_norway::Error, content: &str) -> InvalidSettingsFile {
     let full = e.to_string();
     // "did not find expected ']' at line 3 column 1, while parsing ..." → the
     // reason alone; the line comes from the error's location.
     let reason = full.split(" at line ").next().unwrap_or(&full).trim();
+    // A mistake found at the end of the file is reported on the line after
+    // the last one; name the last line the user can see instead.
+    let last_line = content.lines().count().max(1);
     let at = e
         .location()
-        .map(|l| format!(" at line {}", l.line()))
+        .map(|l| format!(" at line {}", l.line().min(last_line)))
         .unwrap_or_default();
     InvalidSettingsFile(format!(
         "This project's settings file .handover/config.yml has a mistake{at}: {reason}. \
@@ -54,7 +57,7 @@ pub async fn read_local_config(project_path: &str) -> Result<Option<ProjectConfi
     if content.trim().is_empty() {
         return Ok(None);
     }
-    let patch = serde_norway::from_str(&content).map_err(|e| invalid_settings(&e))?;
+    let patch = serde_norway::from_str(&content).map_err(|e| invalid_settings(&e, &content))?;
     Ok(Some(patch))
 }
 
@@ -106,7 +109,10 @@ mod tests {
             .downcast_ref::<InvalidSettingsFile>()
             .expect("typed error");
         assert!(invalid.0.contains(".handover/config.yml"), "{invalid}");
-        assert!(invalid.0.contains("at line "), "{invalid}");
+        assert!(
+            invalid.0.contains("at line 2:"),
+            "the last line, not past it: {invalid}"
+        );
         assert!(!invalid.0.contains(path), "no absolute paths: {invalid}");
     }
     use crate::model::{HandoffMethod, SandboxMode};

@@ -52,7 +52,7 @@ describe('terminal memory status', () => {
       outOfMemory: false,
     })
     expect(memoryStatus({ ...stats, oom_kills: 1 }, 'docker')).toEqual({
-      text: '300MB / 512MB · out of memory',
+      text: '300MB / 512MB · 1 program stopped (out of memory)',
       outOfMemory: true,
     })
   })

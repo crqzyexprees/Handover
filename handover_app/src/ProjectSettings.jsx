@@ -108,6 +108,9 @@ export default function ProjectSettings({
   }
   const [isSaving, setIsSaving] = useState(false)
   const [errorText, setErrorText] = useState('')
+  // Why the latest settings couldn't be read (e.g. a mistake in the file);
+  // shown at the top, where it is seen before the form.
+  const [loadError, setLoadError] = useState('')
 
   const systemRamGb =
     typeof navigator !== 'undefined' && Number.isFinite(navigator.deviceMemory)
@@ -125,7 +128,7 @@ export default function ProjectSettings({
     void api.getProjectConfig(focusedProjectId).then(({ data, error }) => {
       if (ignore || editedRef.current) return
       if (error) {
-        setErrorText(
+        setLoadError(
           typeof error.detail === 'string'
             ? error.detail
             : 'Could not load the latest project settings.',
@@ -203,6 +206,14 @@ export default function ProjectSettings({
           </button>
         </div>
 
+        {loadError ? (
+          <p
+            role="alert"
+            className="mb-3 shrink-0 rounded border border-[#5a1d1d] bg-[#2d1e1e] p-2 text-xs text-red-300"
+          >
+            {loadError}
+          </p>
+        ) : null}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
           <section className="rounded border border-[#333333] p-3">
             <label
@@ -287,7 +298,7 @@ export default function ProjectSettings({
 
           <section className="rounded border border-[#333333] p-3">
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
-              Default Handover Method
+              Default Handoff Method
             </div>
             <p className="mb-3 text-xs text-[#808080]">
               Saved to `.handover/config.yml` in the project repo for team sharing.
