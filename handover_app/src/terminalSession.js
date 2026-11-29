@@ -23,6 +23,13 @@ const RECONNECT_BASE_MS = 500
  * xterm has already moved on, copies of the prompt pile up on screen.
  */
 export const RESIZE_SETTLE_MS = 100
+/**
+ * How long a terminal's box must hold its size before xterm re-wraps to it.
+ * Re-wrapping thousands of scrollback lines takes tens of milliseconds, so
+ * doing it on every frame of the sidebar's animation or a window resize froze
+ * the window for half a second.
+ */
+export const FIT_SETTLE_MS = 60
 
 export const TERMINAL_OPTIONS = {
   cursorBlink: true,
@@ -101,6 +108,10 @@ export class TerminalSession {
   #resizeTimer = null
   /** Size the shell was last told on the current socket ("colsxrows"). */
   #sentSize = null
+  /** Pending fit after the box changed size; see FIT_SETTLE_MS. */
+  #fitTimer = null
+  /** Whether this terminal is the one on screen; hidden ones fit when shown. */
+  #active = true
 
   /**
    * @param {object} opts
@@ -132,7 +143,7 @@ export class TerminalSession {
     )
 
     if (this.#deps.ResizeObserver) {
-      const observer = new this.#deps.ResizeObserver(() => this.fit())
+      const observer = new this.#deps.ResizeObserver(() => this.#scheduleFit())
       observer.observe(container)
       this.#disposables.push({ dispose: () => observer.disconnect() })
     }
@@ -182,8 +193,18 @@ export class TerminalSession {
     this.#connect()
   }
 
+  /**
+   * Whether this terminal is on screen. A hidden one skips re-wrapping while
+   * the window changes size and fits once when it is shown again.
+   */
+  setActive(active) {
+    this.#active = Boolean(active)
+    if (!this.#active) this.#cancelFit()
+  }
+
   fit() {
     if (this.#disposed) return
+    this.#cancelFit()
     // A box with no size (window minimized, layout settling) would make the
     // fit shrink the terminal to 2 columns by 1 row; keep the last size.
     const box = this.#container
@@ -211,6 +232,7 @@ export class TerminalSession {
     this.#disposed = true
     this.#cancelRetry()
     this.#cancelResize()
+    this.#cancelFit()
     this.#closeSocket()
     for (const d of this.#disposables) d.dispose()
     this.#disposables = []
@@ -235,6 +257,21 @@ export class TerminalSession {
     const ws = this.#ws
     if (!ws || ws.readyState !== this.#deps.WebSocket.OPEN) return
     ws.send(data)
+  }
+
+  #scheduleFit() {
+    if (this.#disposed || !this.#active) return
+    this.#cancelFit()
+    this.#fitTimer = (this.#deps.setTimeout ?? setTimeout)(() => {
+      this.#fitTimer = null
+      this.fit()
+    }, FIT_SETTLE_MS)
+  }
+
+  #cancelFit() {
+    if (this.#fitTimer === null) return
+    ;(this.#deps.clearTimeout ?? clearTimeout)(this.#fitTimer)
+    this.#fitTimer = null
   }
 
   #scheduleResize() {

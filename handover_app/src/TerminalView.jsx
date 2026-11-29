@@ -55,6 +55,7 @@ export default function TerminalView({
 
     const session = new TerminalSession({ instanceId, container })
     sessionRef.current = session
+    session.setActive(isActiveRef.current)
 
     const report = (status) => {
       setConnectionStatus(status)
@@ -80,6 +81,7 @@ export default function TerminalView({
 
   // When tab becomes active: refit + focus (no reconnect / no PTY respawn).
   useEffect(() => {
+    sessionRef.current?.setActive(isActive)
     if (!isActive) return
     const timer = window.setTimeout(() => sessionRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)

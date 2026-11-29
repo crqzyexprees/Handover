@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  FIT_SETTLE_MS,
   RESIZE_SETTLE_MS,
   TerminalSession,
   disposeAllTerminalSessions,
@@ -377,6 +378,58 @@ describe('TerminalSession resize', () => {
     lastWs().open()
     terms[0].resize(100, 30)
     session.dispose()
+    expect(timers).toEqual([])
+  })
+})
+
+describe('TerminalSession fit', () => {
+  class FakeResizeObserver {
+    static last = null
+    constructor(cb) {
+      this.cb = cb
+      FakeResizeObserver.last = this
+    }
+    observe() {}
+    disconnect() {}
+    /** The box changed size (one animation frame). */
+    fire() {
+      this.cb([])
+    }
+  }
+
+  function setup() {
+    const made = makeDeps()
+    let fits = 0
+    const createTerminal = made.deps.createTerminal
+    made.deps.createTerminal = () => ({ ...createTerminal(), fit: () => fits++ })
+    made.deps.ResizeObserver = FakeResizeObserver
+    const session = new TerminalSession({ instanceId: 'a', container, deps: made.deps })
+    return { ...made, session, fits: () => fits }
+  }
+
+  it('re-wraps once after the box stops changing size', () => {
+    const { timers, flushTimers, fits } = setup()
+    for (let frame = 0; frame < 12; frame++) FakeResizeObserver.last.fire()
+    expect(fits()).toBe(0)
+    expect(timers.map((t) => t.ms)).toEqual([FIT_SETTLE_MS])
+    flushTimers()
+    expect(fits()).toBe(1)
+  })
+
+  it('a hidden terminal waits until it is shown', () => {
+    const { session, timers, fits } = setup()
+    session.setActive(false)
+    FakeResizeObserver.last.fire()
+    expect(timers).toEqual([])
+    session.setActive(true)
+    session.focus()
+    expect(fits()).toBe(1)
+  })
+
+  it('hiding cancels a pending fit', () => {
+    const { session, timers } = setup()
+    FakeResizeObserver.last.fire()
+    session.setActive(false)
     expect(timers).toEqual([])
   })
 })
