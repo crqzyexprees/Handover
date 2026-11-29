@@ -35,17 +35,19 @@ sync_appdir_icons() {
   done
   ln -sf Handover.png "$APPDIR/.DirIcon"
 
-  # Match Tauri 2 identifier so GNOME Alt-Tab / taskbar use the Handover icon
+  # The window's app id is the binary name (handover-desktop) on Wayland and
+  # X11; taskbars match it to StartupWMClass / the .desktop file's name.
   for df in "$APPDIR/Handover.desktop" "$APPDIR/usr/share/applications/Handover.desktop"; do
     if [[ -f "$df" ]]; then
       sed -i \
-        -e 's/^StartupWMClass=.*/StartupWMClass=com.crqzyexprees.handover/' \
-        -e 's/^Icon=.*/Icon=com.crqzyexprees.handover/' \
+        -e 's/^StartupWMClass=.*/StartupWMClass=handover-desktop/' \
+        -e 's/^Icon=.*/Icon=handover-desktop/' \
         "$df"
     fi
   done
+  rm -f "$APPDIR/usr/share/applications/com.crqzyexprees.handover.desktop"
   if [[ -f "$APPDIR/Handover.desktop" ]]; then
-    cp "$APPDIR/Handover.desktop" "$APPDIR/usr/share/applications/com.crqzyexprees.handover.desktop"
+    cp "$APPDIR/Handover.desktop" "$APPDIR/usr/share/applications/handover-desktop.desktop"
   fi
 }
 
@@ -62,13 +64,10 @@ tauri build
 TAURI_STATUS=$?
 set -e
 
-if [[ "$TAURI_STATUS" -eq 0 ]]; then
-  sync_appdir_icons
-  exit 0
-fi
-
+# Repack the AppImage either way: Tauri packs it before the icon and
+# .desktop fixes below, and its own packing step sometimes fails.
 if [[ ! -x "$APPDIR/usr/bin/handover-desktop" ]]; then
-  echo "Tauri build failed before creating a usable AppDir." >&2
+  echo "Tauri build (exit $TAURI_STATUS) did not create a usable AppDir." >&2
   exit 1
 fi
 

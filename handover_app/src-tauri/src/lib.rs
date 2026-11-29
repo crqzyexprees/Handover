@@ -16,6 +16,9 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
+
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, RunEvent, State};
 
@@ -383,6 +386,10 @@ fn release_backend(state: &BackendState) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before the window opens, so the taskbar can match it to its logo.
+    #[cfg(target_os = "linux")]
+    desktop_entry::integrate_appimage();
+
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
