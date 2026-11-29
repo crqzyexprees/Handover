@@ -19,6 +19,8 @@ use anyhow::{Context, Result};
 
 #[cfg(target_os = "linux")]
 mod desktop_entry;
+#[cfg(target_os = "linux")]
+mod refresh_rate;
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, RunEvent, State};
 
@@ -399,6 +401,8 @@ pub fn run() {
                 if let Some(icon) = app.default_window_icon().cloned() {
                     let _ = window.set_icon(icon);
                 }
+                #[cfg(target_os = "linux")]
+                refresh_rate::allow_full_refresh_rate(&window);
             }
             let data_dir = app
                 .path()
