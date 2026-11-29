@@ -10,7 +10,7 @@ function IconButton({ title, onClick, disabled, children }) {
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-7 items-center justify-center rounded text-[#808080] hover:bg-[#2a2d2e] hover:text-[#cccccc] disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
+      className="flex size-7 items-center justify-center rounded text-ui-muted hover:bg-ui-hover hover:text-ui-fg disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
     >
       {children}
     </button>
@@ -71,22 +71,22 @@ function SandboxChoiceModal({ path, suggested, onChoose, onCancel }) {
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-sm rounded-md border border-[#333333] bg-[#252526] p-4 text-[#cccccc] shadow-2xl"
+        className="w-full max-w-sm rounded-md border border-ui-border bg-ui-panel p-4 text-ui-fg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-sm font-semibold">New project</h2>
-        <p className="mt-2 text-xs leading-relaxed text-[#808080]">
+        <p className="mt-2 text-xs leading-relaxed text-ui-muted">
           How do you want to run terminals in this project?
         </p>
         <p
-          className="mt-1 truncate text-[11px] text-[#666666]"
+          className="mt-1 truncate text-[11px] text-ui-faint"
           title={path}
         >
           {path}
         </p>
 
         {suggested ? (
-          <p className="mt-2 text-[11px] leading-snug text-[#3794ff]">
+          <p className="mt-2 text-[11px] leading-snug text-ui-accent">
             This folder&apos;s settings use {suggested === 'native' ? 'Native' : 'Docker'}.
             Choosing the other mode updates its shared settings file.
           </p>
@@ -99,19 +99,19 @@ function SandboxChoiceModal({ path, suggested, onChoose, onCancel }) {
               type="button"
               autoFocus={mode === suggested}
               onClick={() => onChoose(mode)}
-              className={`rounded-md border px-3 py-2.5 text-left hover:bg-[#2a2d2e] ${
+              className={`rounded-md border px-3 py-2.5 text-left hover:bg-ui-hover ${
                 mode === suggested
-                  ? 'border-[#3794ff] bg-[#1e2a36]'
-                  : 'border-[#333333] bg-[#1e1e1e]'
+                  ? 'border-ui-accent bg-ui-accent-bg'
+                  : 'border-ui-border bg-ui-bg'
               }`}
             >
-              <span className="block text-sm text-[#cccccc]">
+              <span className="block text-sm text-ui-fg">
                 {title}
                 {mode === suggested ? (
-                  <span className="ml-2 text-[11px] text-[#3794ff]">current setting</span>
+                  <span className="ml-2 text-[11px] text-ui-accent">current setting</span>
                 ) : null}
               </span>
-              <span className="mt-1 block text-[11px] leading-snug text-[#808080]">{detail}</span>
+              <span className="mt-1 block text-[11px] leading-snug text-ui-muted">{detail}</span>
             </button>
           ))}
         </div>
@@ -120,7 +120,7 @@ function SandboxChoiceModal({ path, suggested, onChoose, onCancel }) {
           <button
             type="button"
             onClick={onCancel}
-            className="rounded border border-[#333333] px-3 py-1.5 text-xs text-[#808080] hover:bg-[#2a2d2e] hover:text-[#cccccc]"
+            className="rounded border border-ui-border px-3 py-1.5 text-xs text-ui-muted hover:bg-ui-hover hover:text-ui-fg"
           >
             Cancel
           </button>
@@ -206,7 +206,7 @@ export default function Sidebar({
 
   return (
     <>
-    <aside className="box-border flex h-full w-[260px] flex-col bg-[#181818] text-[13px] text-[#cccccc]">
+    <aside className="box-border flex h-full w-[260px] flex-col bg-ui-sidebar text-[13px] text-ui-fg">
       <div className="flex shrink-0 items-center gap-0.5 px-2 pt-2 pb-1">
         <IconButton title="Hide sidebar" onClick={onToggleSidebar}>
           <PanelLeftIcon />
@@ -226,7 +226,7 @@ export default function Sidebar({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search projects..."
-            className="w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs text-[#cccccc] placeholder:text-[#666666] focus:border-[#3794ff] focus:outline-none"
+            className="w-full rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs text-ui-fg placeholder:text-ui-faint focus:border-ui-accent focus:outline-none"
           />
         </div>
       ) : null}
@@ -235,19 +235,19 @@ export default function Sidebar({
         <button
           type="button"
           onClick={() => void openDirectoryPicker()}
-          className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[#cccccc] hover:bg-[#2a2d2e]"
+          className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-ui-fg hover:bg-ui-hover"
         >
-          <span className="flex size-4 shrink-0 items-center justify-center text-[#808080]">
+          <span className="flex size-4 shrink-0 items-center justify-center text-ui-muted">
             <NewProjectIcon />
           </span>
           <span className="min-w-0 flex-1 truncate">New Project</span>
-          <span className="shrink-0 text-[11px] text-[#666666]">Ctrl+N</span>
+          <span className="shrink-0 text-[11px] text-ui-faint">Ctrl+N</span>
         </button>
       </div>
 
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {filteredProjects.length === 0 ? (
-          <p className="px-2 py-1 text-xs text-[#555555]">No projects yet</p>
+          <p className="px-2 py-1 text-xs text-ui-faint">No projects yet</p>
         ) : (
           filteredProjects.map((project) => {
             const pid = project.id
@@ -267,7 +267,7 @@ export default function Sidebar({
                     type="button"
                     title={isCollapsed ? 'Expand project' : 'Collapse project'}
                     onClick={() => pid !== '' && toggleProjectCollapsed(pid)}
-                    className="flex size-5 shrink-0 items-center justify-center rounded text-[#666666] hover:bg-[#2a2d2e] hover:text-[#cccccc]"
+                    className="flex size-5 shrink-0 items-center justify-center rounded text-ui-faint hover:bg-ui-hover hover:text-ui-fg"
                   >
                     <ChevronDownIcon
                       className={`transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
@@ -280,8 +280,8 @@ export default function Sidebar({
                       if (isCollapsed) toggleProjectCollapsed(pid)
                       onSelectProject(pid)
                     }}
-                    className={`min-w-0 flex-1 truncate text-left text-xs hover:text-[#cccccc] ${
-                      projectSelected ? 'text-[#aaaaaa]' : 'text-[#888888]'
+                    className={`min-w-0 flex-1 truncate text-left text-xs hover:text-ui-fg ${
+                      projectSelected ? 'text-ui-muted' : 'text-ui-muted'
                     }`}
                   >
                     {title}
@@ -292,13 +292,13 @@ export default function Sidebar({
                       title={project.settings_error}
                       aria-label="This project's settings file has a mistake"
                       onClick={() => onOpenSettings(pid)}
-                      className="shrink-0 rounded px-1 text-[11px] text-yellow-400 hover:bg-[#2a2d2e]"
+                      className="shrink-0 rounded px-1 text-[11px] text-ui-warn hover:bg-ui-hover"
                     >
                       ⚠
                     </button>
                   ) : null}
                   <span
-                    className="shrink-0 rounded px-1 text-[10px] text-[#666666]"
+                    className="shrink-0 rounded px-1 text-[10px] text-ui-faint"
                     title="Default sandbox for new terminals"
                   >
                     {sandboxLabel}
@@ -307,7 +307,7 @@ export default function Sidebar({
                     type="button"
                     title="Project settings"
                     onClick={() => pid !== '' && onOpenSettings(pid)}
-                    className="flex size-5 shrink-0 items-center justify-center rounded text-[11px] text-[#666666] opacity-0 hover:bg-[#2a2d2e] hover:text-[#cccccc] group-hover:opacity-100"
+                    className="flex size-5 shrink-0 items-center justify-center rounded text-[11px] text-ui-faint opacity-0 hover:bg-ui-hover hover:text-ui-fg group-hover:opacity-100"
                   >
                     ⚙
                   </button>
@@ -315,7 +315,7 @@ export default function Sidebar({
                     type="button"
                     title="Unload project"
                     onClick={() => pid !== '' && onCloseProject(pid)}
-                    className="flex size-5 shrink-0 items-center justify-center rounded text-[11px] text-[#666666] opacity-0 hover:bg-[#2a2d2e] hover:text-[#cccccc] group-hover:opacity-100"
+                    className="flex size-5 shrink-0 items-center justify-center rounded text-[11px] text-ui-faint opacity-0 hover:bg-ui-hover hover:text-ui-fg group-hover:opacity-100"
                   >
                     ×
                   </button>
@@ -323,7 +323,7 @@ export default function Sidebar({
 
                 {!isCollapsed ? (
                   instances.length === 0 ? (
-                    <p className="mt-0.5 pl-6 text-xs text-[#555555]">
+                    <p className="mt-0.5 pl-6 text-xs text-ui-faint">
                       - No terminals yet
                     </p>
                   ) : (
@@ -340,13 +340,13 @@ export default function Sidebar({
                               onClick={() => onSelectInstance(pid, sid)}
                               className={`flex w-full items-center gap-2 rounded-md py-1 pr-2 pl-5 text-left text-[13px] ${
                                 selected
-                                  ? 'bg-[#2a2d2e] text-[#ffffff]'
-                                  : 'text-[#cccccc] hover:bg-[#232323]'
+                                  ? 'bg-ui-hover text-ui-strong'
+                                  : 'text-ui-fg hover:bg-ui-panel'
                               }`}
                             >
                               <span
                                 className={`size-1.5 shrink-0 rounded-full ${
-                                  selected ? 'bg-[#888888]' : 'bg-[#555555]'
+                                  selected ? 'bg-ui-muted' : 'bg-ui-faint'
                                 }`}
                               />
                               <span className="min-w-0 truncate">{label}</span>

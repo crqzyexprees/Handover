@@ -100,7 +100,7 @@ export default function HandoverModal({
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-md border border-[#333333] bg-[#252526] p-4 text-[#cccccc] shadow-2xl"
+        className="w-full max-w-md rounded-md border border-ui-border bg-ui-panel p-4 text-ui-fg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-sm font-semibold">Handover</h2>
@@ -109,7 +109,7 @@ export default function HandoverModal({
           <div>
             <label
               htmlFor="handover-task"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#808080]"
+              className="block text-xs font-semibold uppercase tracking-wide text-ui-muted"
             >
               Goal for the next AI
             </label>
@@ -119,14 +119,14 @@ export default function HandoverModal({
               onChange={(e) => setTaskDescription(e.target.value)}
               placeholder="e.g., finish the Rust backend persistence work"
               rows={3}
-              className="mt-1 w-full resize-y rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1.5 text-sm text-[#cccccc] placeholder:text-[#808080] focus:border-[#3794ff] focus:outline-none"
+              className="mt-1 w-full resize-y rounded border border-ui-border bg-ui-bg px-2 py-1.5 text-sm text-ui-fg placeholder:text-ui-muted focus:border-ui-accent focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="handover-from"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#808080]"
+              className="block text-xs font-semibold uppercase tracking-wide text-ui-muted"
             >
               From Terminal
             </label>
@@ -134,7 +134,7 @@ export default function HandoverModal({
               id="handover-from"
               value={effectiveFrom}
               onChange={(e) => setFromInstanceId(e.target.value)}
-              className="mt-1 w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1.5 text-sm text-[#cccccc]"
+              className="mt-1 w-full rounded border border-ui-border bg-ui-bg px-2 py-1.5 text-sm text-ui-fg"
             >
               {instanceOptions.map((opt) => (
                 <option key={`from-${opt.id}`} value={opt.id}>
@@ -147,7 +147,7 @@ export default function HandoverModal({
           <div>
             <label
               htmlFor="handover-to"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#808080]"
+              className="block text-xs font-semibold uppercase tracking-wide text-ui-muted"
             >
               To Terminal
             </label>
@@ -155,7 +155,7 @@ export default function HandoverModal({
               id="handover-to"
               value={effectiveTo}
               onChange={(e) => setToInstanceId(e.target.value)}
-              className="mt-1 w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1.5 text-sm text-[#cccccc]"
+              className="mt-1 w-full rounded border border-ui-border bg-ui-bg px-2 py-1.5 text-sm text-ui-fg"
             >
               {instanceOptions.map((opt) => (
                 <option key={`to-${opt.id}`} value={opt.id}>
@@ -166,8 +166,8 @@ export default function HandoverModal({
           </div>
         </div>
 
-        <fieldset className="mt-4 rounded border border-[#333333] p-3">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+        <fieldset className="mt-4 rounded border border-ui-border p-3">
+          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-ui-muted">
             Handoff Method
           </legend>
           <div className="mt-2 flex flex-col gap-3 text-sm">
@@ -182,7 +182,7 @@ export default function HandoverModal({
               />
               <span>
                 <span className="font-medium">Summary File</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-[#808080]">
+                <span className="mt-0.5 block text-xs leading-relaxed text-ui-muted">
                   {METHOD_HELP.summary}
                 </span>
               </span>
@@ -198,7 +198,7 @@ export default function HandoverModal({
               />
               <span>
                 <span className="font-medium">Git Commit</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-[#808080]">
+                <span className="mt-0.5 block text-xs leading-relaxed text-ui-muted">
                   {METHOD_HELP.git}
                 </span>
               </span>
@@ -207,7 +207,7 @@ export default function HandoverModal({
         </fieldset>
 
         {connectionWarning ? (
-          <p className="mt-3 text-xs text-yellow-300">{connectionWarning}</p>
+          <p className="mt-3 text-xs text-ui-warn">{connectionWarning}</p>
         ) : null}
 
         <div className="mt-4 flex justify-end gap-2">
@@ -215,7 +215,7 @@ export default function HandoverModal({
             type="button"
             onClick={onClose}
             disabled={executing}
-            className="rounded border border-[#333333] bg-[#1e1e1e] px-3 py-1.5 text-sm text-[#cccccc] hover:bg-[#2a2d2e] disabled:opacity-40"
+            className="rounded border border-ui-border bg-ui-bg px-3 py-1.5 text-sm text-ui-fg hover:bg-ui-hover disabled:opacity-40"
           >
             Cancel
           </button>
@@ -223,7 +223,7 @@ export default function HandoverModal({
             type="button"
             disabled={!canExecute}
             onClick={() => void handleExecute()}
-            className="rounded border border-[#333333] bg-[#37373d] px-3 py-1.5 text-sm text-[#cccccc] hover:bg-[#2a2d2e] disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded border border-ui-border bg-ui-active px-3 py-1.5 text-sm text-ui-fg hover:bg-ui-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             {executing ? 'Executing…' : 'Execute Handover'}
           </button>

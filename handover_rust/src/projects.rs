@@ -31,6 +31,7 @@ use crate::model::{
 };
 use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
+use crate::appearance::{Appearance, APPEARANCE_KEY};
 use crate::shell::{PreferencesUpdate, TerminalPreferences, PREFERENCES_KEY};
 use crate::state::{self, monotonic_secs, Snapshot};
 
@@ -734,6 +735,23 @@ impl Projects {
             }
         }
         self.persist_or_warn("updating Terminal Preferences").await;
+    }
+
+    /// The user's Appearance (Theme and imported Themes).
+    pub async fn appearance(&self) -> Appearance {
+        Appearance::from_app_config(&self.inner.read().await.app_config)
+    }
+
+    /// Saves a checked Appearance in place of the old one.
+    pub async fn set_appearance(&self, appearance: Appearance) {
+        {
+            let mut inner = self.inner.write().await;
+            let saved = serde_json::to_value(appearance).unwrap_or(Value::Null);
+            if let Some(map) = inner.app_config.as_object_mut() {
+                map.insert(APPEARANCE_KEY.to_string(), saved);
+            }
+        }
+        self.persist_or_warn("updating Appearance").await;
     }
 }
 

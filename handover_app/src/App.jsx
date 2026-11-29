@@ -14,6 +14,8 @@ import BroadcastModal from './BroadcastModal.jsx'
 import ResourceDashboardPanel from './ResourceDashboardPanel.jsx'
 import ProjectSettings from './ProjectSettings.jsx'
 import TerminalPreferences from './TerminalPreferences.jsx'
+import ThemePicker from './ThemePicker.jsx'
+import { EMPTY_APPEARANCE, applyTheme, currentTheme } from './themes/theme.js'
 import Sidebar from './Sidebar.jsx'
 import TabBar from './TabBar.jsx'
 import TerminalView from './TerminalView.jsx'
@@ -31,10 +33,10 @@ function formatApiError(error) {
 }
 
 const TOAST_VARIANT_CLASS = {
-  error: 'border-red-800/60 bg-red-950/50 text-red-200',
-  success: 'border-green-800/60 bg-green-950/50 text-green-200',
-  warn: 'border-yellow-800/60 bg-yellow-950/50 text-yellow-200',
-  info: 'border-[#333333] bg-[#252526] text-[#cccccc]',
+  error: 'border-ui-error-border bg-ui-error-bg text-ui-error',
+  success: 'border-ui-ok-border bg-ui-ok-bg text-ui-ok',
+  warn: 'border-ui-warn-border bg-ui-warn-bg text-ui-warn',
+  info: 'border-ui-border bg-ui-panel text-ui-fg',
 }
 
 function ToastStack({ toasts }) {
@@ -68,6 +70,9 @@ export default function App() {
   const [ptyConnections, setPtyConnections] = useState({})
   const [terminalPrefs, setTerminalPrefs] = useState(null)
   const [terminalPrefsOpen, setTerminalPrefsOpen] = useState(false)
+  /** Theme choice and imported Themes; null until loaded (the cached Theme shows meanwhile). */
+  const [appearance, setAppearance] = useState(null)
+  const [themePickerOpen, setThemePickerOpen] = useState(false)
   const restoreToastShownRef = useRef(false)
 
   const pushToast = useCallback((message, variant = 'error', durationMs = 5000) => {
@@ -125,6 +130,38 @@ export default function App() {
       ignore = true
     }
   }, [])
+
+  useEffect(() => {
+    let ignore = false
+    void api.getAppearance().then(({ data, error }) => {
+      if (ignore) return
+      if (error) pushToast(`Could not load your theme: ${formatApiError(error)}`, 'error')
+      setAppearance(data ?? EMPTY_APPEARANCE)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [pushToast])
+
+  useEffect(() => {
+    if (appearance) applyTheme(currentTheme(appearance))
+  }, [appearance])
+
+  /** Shows `next` at once and saves it; returns an error message, or null. */
+  const saveAppearance = useCallback(
+    async (next) => {
+      const previous = appearance
+      setAppearance(next)
+      const { data, error } = await api.saveAppearance(next)
+      if (error) {
+        setAppearance(previous)
+        return `Could not save the theme: ${formatApiError(error)}`
+      }
+      setAppearance(data)
+      return null
+    },
+    [appearance],
+  )
 
   /** Saves Terminal Preferences; returns an error message, or null. */
   const saveTerminalPrefs = useCallback(async (next) => {
@@ -289,11 +326,11 @@ export default function App() {
   const settingsProject = findProject(store, settingsProjectId)
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#1e1e1e] text-[#cccccc]">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-ui-bg text-ui-fg">
       <TitleBar />
       <div className="flex min-h-0 min-w-0 flex-1">
         <div
-          className={`relative shrink-0 overflow-hidden border-r border-[#333333] transition-[width] duration-200 ease-in-out ${
+          className={`relative shrink-0 overflow-hidden border-r border-ui-border transition-[width] duration-200 ease-in-out ${
             sidebarOpen ? 'w-[260px]' : 'w-0 border-r-0'
           }`}
         >
@@ -316,7 +353,7 @@ export default function App() {
                 type="button"
                 title="Show projects sidebar"
                 onClick={() => setSidebarOpen(true)}
-                className="flex h-10 w-8 shrink-0 items-center justify-center border-r border-b border-[#333333] bg-[#252526] text-[#808080] hover:bg-[#2a2d2e] hover:text-[#cccccc]"
+                className="flex h-10 w-8 shrink-0 items-center justify-center border-r border-b border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-hover hover:text-ui-fg"
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
                   <path d="M2 2.5h5.5v11H2V2.5zm6.5 0H14v11H8.5V2.5z" opacity="0.9" />
@@ -338,16 +375,17 @@ export default function App() {
           terminalPrefs={terminalPrefs}
           onChangeShell={handleChangeShell}
           onOpenTerminalPreferences={() => setTerminalPrefsOpen(true)}
+          onOpenThemePicker={appearance ? () => setThemePickerOpen(true) : null}
         />
             </div>
           </div>
         <div className="relative flex min-h-0 min-w-0 flex-1">
           {allInstances.length === 0 ? (
-            <div className="box-border flex min-h-0 min-w-0 flex-1 items-center justify-center bg-[#1e1e1e] px-4 text-center text-sm text-[#808080]">
+            <div className="box-border flex min-h-0 min-w-0 flex-1 items-center justify-center bg-ui-bg px-4 text-center text-sm text-ui-muted">
               Create a project and open a terminal to get started
             </div>
           ) : focusedInstanceId == null || focusedInstanceId === '' ? (
-            <div className="box-border flex min-h-0 min-w-0 flex-1 items-center justify-center bg-[#1e1e1e] px-4 text-center text-sm text-[#808080]">
+            <div className="box-border flex min-h-0 min-w-0 flex-1 items-center justify-center bg-ui-bg px-4 text-center text-sm text-ui-muted">
               Select a terminal tab to continue
             </div>
           ) : null}
@@ -411,6 +449,13 @@ export default function App() {
           prefs={terminalPrefs}
           onSave={saveTerminalPrefs}
           onClose={() => setTerminalPrefsOpen(false)}
+        />
+      ) : null}
+      {themePickerOpen && appearance ? (
+        <ThemePicker
+          appearance={appearance}
+          onChange={saveAppearance}
+          onClose={() => setThemePickerOpen(false)}
         />
       ) : null}
       <ToastStack toasts={toasts} />

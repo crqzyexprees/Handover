@@ -4,10 +4,10 @@ import { SHELLS, shellAvailable, terminalKindLabel } from './projectUtils.js'
 function ConnectionDot({ status }) {
   const color =
     status === 'connected'
-      ? 'bg-green-500'
+      ? 'bg-ui-ok'
       : status === 'connecting'
-        ? 'bg-yellow-500'
-        : 'bg-[#555555]'
+        ? 'bg-ui-warn'
+        : 'bg-ui-faint'
   return (
     <span
       className={`inline-block size-1.5 shrink-0 rounded-full ${color}`}
@@ -36,6 +36,7 @@ export default function TabBar({
   terminalPrefs,
   onChangeShell,
   onOpenTerminalPreferences,
+  onOpenThemePicker,
 }) {
   const [showCreateMenu, setShowCreateMenu] = useState(false)
 
@@ -48,7 +49,7 @@ export default function TabBar({
   }
 
   return (
-    <header className="relative box-border flex h-10 min-h-10 shrink-0 items-stretch gap-1 overflow-visible border-b border-[#333333] bg-[#252526] px-1 text-xs text-[#cccccc]">
+    <header className="relative box-border flex h-10 min-h-10 shrink-0 items-stretch gap-1 overflow-visible border-b border-ui-border bg-ui-panel px-1 text-xs text-ui-fg">
       <div className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto">
         {instances.map((instance, index) => {
           const sid = instance.id
@@ -58,8 +59,8 @@ export default function TabBar({
           return (
             <div
               key={sid}
-              className={`group flex shrink-0 items-stretch overflow-hidden rounded-sm border border-[#333333] ${
-                selected ? 'bg-[#37373d]' : 'bg-[#252526] hover:bg-[#2a2d2e]'
+              className={`group flex shrink-0 items-stretch overflow-hidden rounded-sm border border-ui-border ${
+                selected ? 'bg-ui-active' : 'bg-ui-panel hover:bg-ui-hover'
               }`}
             >
               <button
@@ -67,8 +68,8 @@ export default function TabBar({
                 onClick={() => onFocusInstance(sid)}
                 className={`flex max-w-[200px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
                   selected
-                    ? 'border-[#3794ff] text-[#cccccc]'
-                    : 'border-transparent text-[#cccccc]'
+                    ? 'border-ui-accent text-ui-fg'
+                    : 'border-transparent text-ui-fg'
                 }`}
               >
                 <ConnectionDot status={connStatus} />
@@ -80,7 +81,7 @@ export default function TabBar({
                 type="button"
                 title="Close terminal"
                 onClick={() => onStopInstance(sid)}
-                className="flex w-6 shrink-0 items-center justify-center text-[11px] text-[#808080] opacity-0 transition-opacity hover:bg-[#2a2d2e] hover:text-[#cccccc] group-hover:opacity-100"
+                className="flex w-6 shrink-0 items-center justify-center text-[11px] text-ui-muted opacity-0 transition-opacity hover:bg-ui-hover hover:text-ui-fg group-hover:opacity-100"
               >
                 ×
               </button>
@@ -96,7 +97,7 @@ export default function TabBar({
               type="button"
               title="View system RAM and terminal resource usage"
               onClick={onOpenResources}
-              className="rounded-sm border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-[11px] font-medium text-[#cccccc] hover:bg-[#2a2d2e]"
+              className="rounded-sm border border-ui-border bg-ui-bg px-2 py-1 text-[11px] font-medium text-ui-fg hover:bg-ui-hover"
             >
               Resources
             </button>
@@ -104,7 +105,7 @@ export default function TabBar({
               type="button"
               title="Send a prompt to all project terminals"
               onClick={onOpenBroadcast}
-              className="rounded-sm border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-[11px] font-medium text-[#cccccc] hover:bg-[#2a2d2e]"
+              className="rounded-sm border border-ui-border bg-ui-bg px-2 py-1 text-[11px] font-medium text-ui-fg hover:bg-ui-hover"
             >
               Broadcast
             </button>
@@ -115,7 +116,7 @@ export default function TabBar({
             type="button"
             title="View handoff history and preview latest.md"
             onClick={onOpenHandoffHistory}
-            className="rounded-sm border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-[11px] font-medium text-[#cccccc] hover:bg-[#2a2d2e]"
+            className="rounded-sm border border-ui-border bg-ui-bg px-2 py-1 text-[11px] font-medium text-ui-fg hover:bg-ui-hover"
           >
             Handoffs
           </button>
@@ -125,7 +126,7 @@ export default function TabBar({
             type="button"
             title="Hand over work between terminals (Summary requires both connected)"
             onClick={onOpenHandover}
-            className="rounded-sm border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-[11px] font-medium text-[#cccccc] hover:bg-[#2a2d2e]"
+            className="rounded-sm border border-ui-border bg-ui-bg px-2 py-1 text-[11px] font-medium text-ui-fg hover:bg-ui-hover"
           >
             Handover
           </button>
@@ -135,15 +136,15 @@ export default function TabBar({
           title="Add instance"
           disabled={!focusedProject}
           onClick={() => setShowCreateMenu((v) => !v)}
-          className="flex w-8 items-center justify-center rounded-sm border border-[#333333] bg-[#1e1e1e] text-base leading-none text-[#cccccc] hover:bg-[#2a2d2e] disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex w-8 items-center justify-center rounded-sm border border-ui-border bg-ui-bg text-base leading-none text-ui-fg hover:bg-ui-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
           +
         </button>
         {showCreateMenu ? (
-          <div className="absolute right-0 top-full z-50 mt-1 min-w-[190px] rounded-sm border border-[#333333] bg-[#1e1e1e] p-2 shadow-xl">
+          <div className="absolute right-0 top-full z-50 mt-1 min-w-[190px] rounded-sm border border-ui-border bg-ui-bg p-2 shadow-xl">
             {terminalPrefs ? (
               <>
-                <div className="mb-1 text-[11px] font-medium text-[#808080]">Shell:</div>
+                <div className="mb-1 text-[11px] font-medium text-ui-muted">Shell:</div>
                 <div className="flex gap-1" role="radiogroup" aria-label="Shell for new terminals">
                   {SHELLS.map((shell) => {
                     const selected = terminalPrefs.shell === shell
@@ -158,8 +159,8 @@ export default function TabBar({
                         onClick={() => onChangeShell(shell)}
                         className={`flex-1 rounded-sm border px-2 py-1 text-xs ${
                           selected
-                            ? 'border-[#3794ff] bg-[#37373d] text-white'
-                            : 'border-[#333333] text-[#cccccc] hover:bg-[#2a2d2e]'
+                            ? 'border-ui-accent bg-ui-active text-ui-strong'
+                            : 'border-ui-border text-ui-fg hover:bg-ui-hover'
                         }`}
                       >
                         {shell}
@@ -174,25 +175,37 @@ export default function TabBar({
                     setShowCreateMenu(false)
                     onOpenTerminalPreferences()
                   }}
-                  className="mt-1.5 mb-3 w-full text-left text-[11px] text-[#3794ff] hover:underline"
+                  className="mt-1.5 mb-1 w-full text-left text-[11px] text-ui-accent hover:underline"
                 >
                   Terminal Preferences…
                 </button>
               </>
             ) : null}
-            <div className="mb-2 text-[11px] font-medium text-[#808080]">Open as:</div>
+            {onOpenThemePicker ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateMenu(false)
+                  onOpenThemePicker()
+                }}
+                className="mb-3 block w-full text-left text-[11px] text-ui-accent hover:underline"
+              >
+                Theme…
+              </button>
+            ) : null}
+            <div className="mb-2 text-[11px] font-medium text-ui-muted">Open as:</div>
             <div className="flex flex-col gap-1">
               <button
                 type="button"
                 onClick={() => void handleStart('docker')}
-                className="rounded-sm border border-[#333333] px-2 py-1 text-left text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+                className="rounded-sm border border-ui-border px-2 py-1 text-left text-xs text-ui-fg hover:bg-ui-hover"
               >
                 Sandboxed (Docker)
               </button>
               <button
                 type="button"
                 onClick={() => void handleStart('native')}
-                className="rounded-sm border border-[#333333] px-2 py-1 text-left text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+                className="rounded-sm border border-ui-border px-2 py-1 text-left text-xs text-ui-fg hover:bg-ui-hover"
               >
                 Native (Host)
               </button>

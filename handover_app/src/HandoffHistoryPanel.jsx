@@ -21,7 +21,7 @@ function downloadText(filename, content) {
 }
 
 const selectClassName =
-  'rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs text-[#cccccc]'
+  'rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs text-ui-fg'
 
 export default function HandoffHistoryPanel({
   open,
@@ -189,13 +189,13 @@ export default function HandoffHistoryPanel({
       <div
         role="dialog"
         aria-modal="true"
-        className="flex h-[min(720px,90vh)] w-full max-w-4xl flex-col rounded-md border border-[#333333] bg-[#252526] text-[#cccccc] shadow-2xl"
+        className="flex h-[min(720px,90vh)] w-full max-w-4xl flex-col rounded-md border border-ui-border bg-ui-panel text-ui-fg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[#333333] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-ui-border px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">Handoff History</h2>
-            <p className="mt-0.5 text-xs text-[#808080]">
+            <p className="mt-0.5 text-xs text-ui-muted">
               Timeline from `.handover/handoffs/` — preview or compare versions
             </p>
           </div>
@@ -204,7 +204,7 @@ export default function HandoffHistoryPanel({
               type="button"
               onClick={() => void loadList()}
               disabled={loadingList}
-              className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e] disabled:opacity-40"
+              className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover disabled:opacity-40"
             >
               Refresh
             </button>
@@ -212,28 +212,28 @@ export default function HandoffHistoryPanel({
               type="button"
               onClick={() => void handleExport()}
               disabled={exporting || files.length === 0}
-              className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e] disabled:opacity-40"
+              className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover disabled:opacity-40"
             >
               {exporting ? 'Exporting…' : 'Export log'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e]"
+              className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover"
             >
               Close
             </button>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-b border-[#333333] px-4 py-2">
+        <div className="flex shrink-0 items-center gap-2 border-b border-ui-border px-4 py-2">
           <button
             type="button"
             onClick={() => setViewMode('preview')}
             className={`rounded px-2 py-1 text-xs ${
               viewMode === 'preview'
-                ? 'bg-[#37373d] text-[#cccccc]'
-                : 'text-[#808080] hover:bg-[#2a2d2e]'
+                ? 'bg-ui-active text-ui-fg'
+                : 'text-ui-muted hover:bg-ui-hover'
             }`}
           >
             Preview
@@ -244,8 +244,8 @@ export default function HandoffHistoryPanel({
             disabled={files.length === 0}
             className={`rounded px-2 py-1 text-xs disabled:opacity-40 ${
               viewMode === 'compare'
-                ? 'bg-[#37373d] text-[#cccccc]'
-                : 'text-[#808080] hover:bg-[#2a2d2e]'
+                ? 'bg-ui-active text-ui-fg'
+                : 'text-ui-muted hover:bg-ui-hover'
             }`}
           >
             Compare
@@ -255,11 +255,11 @@ export default function HandoffHistoryPanel({
         <div className="flex min-h-0 flex-1">
           {viewMode === 'preview' ? (
             <>
-              <aside className="w-56 shrink-0 overflow-y-auto border-r border-[#333333] p-2">
+              <aside className="w-56 shrink-0 overflow-y-auto border-r border-ui-border p-2">
                 {loadingList ? (
-                  <p className="px-2 py-3 text-xs text-[#808080]">Loading…</p>
+                  <p className="px-2 py-3 text-xs text-ui-muted">Loading…</p>
                 ) : files.length === 0 ? (
-                  <p className="px-2 py-3 text-xs leading-relaxed text-[#808080]">
+                  <p className="px-2 py-3 text-xs leading-relaxed text-ui-muted">
                     No handoff files yet. Run a Summary handoff to create `latest.md`.
                   </p>
                 ) : (
@@ -273,17 +273,17 @@ export default function HandoffHistoryPanel({
                             onClick={() => setSelectedFilename(file.filename)}
                             className={`w-full rounded px-2 py-2 text-left text-xs ${
                               selected
-                                ? 'bg-[#37373d] text-[#cccccc]'
-                                : 'text-[#aaaaaa] hover:bg-[#2a2d2e]'
+                                ? 'bg-ui-active text-ui-fg'
+                                : 'text-ui-muted hover:bg-ui-hover'
                             }`}
                           >
                             <div className="font-medium">
                               {file.is_latest ? 'latest.md' : file.filename}
                             </div>
-                            <div className="mt-0.5 text-[10px] text-[#808080]">
+                            <div className="mt-0.5 text-[10px] text-ui-muted">
                               {formatTimestamp(file.modified)}
                             </div>
-                            <div className="text-[10px] text-[#666666]">
+                            <div className="text-[10px] text-ui-faint">
                               {file.size_bytes} bytes
                             </div>
                           </button>
@@ -295,18 +295,18 @@ export default function HandoffHistoryPanel({
               </aside>
 
               <section className="flex min-w-0 flex-1 flex-col">
-                <div className="shrink-0 border-b border-[#333333] px-4 py-2 text-xs text-[#808080]">
+                <div className="shrink-0 border-b border-ui-border px-4 py-2 text-xs text-ui-muted">
                   {selectedFilename ? `Preview: ${selectedFilename}` : 'Select a handoff file'}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-4">
                   {loadingPreview ? (
-                    <p className="text-sm text-[#808080]">Loading preview…</p>
+                    <p className="text-sm text-ui-muted">Loading preview…</p>
                   ) : preview ? (
-                    <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#d4d4d4]">
+                    <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ui-fg">
                       {preview}
                     </pre>
                   ) : (
-                    <p className="text-sm text-[#808080]">
+                    <p className="text-sm text-ui-muted">
                       {files.length === 0
                         ? 'Handoff previews will appear here.'
                         : 'Select a file from the timeline.'}
@@ -317,15 +317,15 @@ export default function HandoffHistoryPanel({
             </>
           ) : (
             <section className="flex min-w-0 flex-1 flex-col">
-              <div className="shrink-0 space-y-3 border-b border-[#333333] px-4 py-3">
+              <div className="shrink-0 space-y-3 border-b border-ui-border px-4 py-3">
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setDiffTab('handoff')}
                     className={`rounded px-2 py-1 text-xs ${
                       diffTab === 'handoff'
-                        ? 'bg-[#37373d] text-[#cccccc]'
-                        : 'text-[#808080] hover:bg-[#2a2d2e]'
+                        ? 'bg-ui-active text-ui-fg'
+                        : 'text-ui-muted hover:bg-ui-hover'
                     }`}
                   >
                     Handoff files
@@ -335,8 +335,8 @@ export default function HandoffHistoryPanel({
                     onClick={() => setDiffTab('git')}
                     className={`rounded px-2 py-1 text-xs ${
                       diffTab === 'git'
-                        ? 'bg-[#37373d] text-[#cccccc]'
-                        : 'text-[#808080] hover:bg-[#2a2d2e]'
+                        ? 'bg-ui-active text-ui-fg'
+                        : 'text-ui-muted hover:bg-ui-hover'
                     }`}
                   >
                     Git diff
@@ -345,7 +345,7 @@ export default function HandoffHistoryPanel({
 
                 {diffTab === 'handoff' ? (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <label className="flex items-center gap-1 text-[#808080]">
+                    <label className="flex items-center gap-1 text-ui-muted">
                       From
                       <select
                         value={fromFile}
@@ -359,7 +359,7 @@ export default function HandoffHistoryPanel({
                         ))}
                       </select>
                     </label>
-                    <label className="flex items-center gap-1 text-[#808080]">
+                    <label className="flex items-center gap-1 text-ui-muted">
                       To
                       <select
                         value={toFile}
@@ -377,14 +377,14 @@ export default function HandoffHistoryPanel({
                       type="button"
                       onClick={() => void loadDiff()}
                       disabled={loadingDiff}
-                      className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e] disabled:opacity-40"
+                      className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover disabled:opacity-40"
                     >
                       {loadingDiff ? 'Loading…' : 'Compare'}
                     </button>
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <label className="flex items-center gap-1 text-[#808080]">
+                    <label className="flex items-center gap-1 text-ui-muted">
                       From
                       <input
                         type="text"
@@ -394,7 +394,7 @@ export default function HandoffHistoryPanel({
                         className={`${selectClassName} w-28`}
                       />
                     </label>
-                    <label className="flex items-center gap-1 text-[#808080]">
+                    <label className="flex items-center gap-1 text-ui-muted">
                       To
                       <input
                         type="text"
@@ -408,7 +408,7 @@ export default function HandoffHistoryPanel({
                       type="button"
                       onClick={() => void loadDiff()}
                       disabled={loadingDiff}
-                      className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e] disabled:opacity-40"
+                      className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover disabled:opacity-40"
                     >
                       {loadingDiff ? 'Loading…' : 'Compare'}
                     </button>
@@ -418,13 +418,13 @@ export default function HandoffHistoryPanel({
 
               <div className="min-h-0 flex-1 overflow-y-auto p-4">
                 {loadingDiff ? (
-                  <p className="text-sm text-[#808080]">Loading diff…</p>
+                  <p className="text-sm text-ui-muted">Loading diff…</p>
                 ) : diffText ? (
-                  <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#d4d4d4]">
+                  <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ui-fg">
                     {diffText}
                   </pre>
                 ) : (
-                  <p className="text-sm text-[#808080]">
+                  <p className="text-sm text-ui-muted">
                     {diffTab === 'git'
                       ? 'Unified git diff will appear here.'
                       : 'Select handoff files and compare.'}
@@ -436,7 +436,7 @@ export default function HandoffHistoryPanel({
         </div>
 
         {errorText ? (
-          <p className="shrink-0 border-t border-[#333333] px-4 py-2 text-xs text-red-300">
+          <p className="shrink-0 border-t border-ui-border px-4 py-2 text-xs text-ui-error">
             {errorText}
           </p>
         ) : null}

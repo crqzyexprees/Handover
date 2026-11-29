@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { applyCachedTheme } from './themes/theme.js'
+
+applyCachedTheme()
 
 async function bootstrap() {
   if (import.meta.env.TAURI_ENV_PLATFORM) {

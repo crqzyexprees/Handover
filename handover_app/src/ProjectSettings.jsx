@@ -40,7 +40,7 @@ const HANDOFF_TEMPLATES = [
 ]
 
 const inputClassName =
-  'min-w-0 flex-1 rounded border border-[#333333] bg-[#1e1e1e] px-2 py-2 text-sm text-[#cccccc] placeholder:text-[#666666] focus:border-[#3794ff] focus:outline-none'
+  'min-w-0 flex-1 rounded border border-ui-border bg-ui-bg px-2 py-2 text-sm text-ui-fg placeholder:text-ui-faint focus:border-ui-accent focus:outline-none'
 
 function newEnvRow(key = '', value = '') {
   return {
@@ -194,13 +194,13 @@ export default function ProjectSettings({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-md border border-[#333333] bg-[#252526] p-5 text-[#cccccc] shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
         <div className="mb-4 flex shrink-0 items-center justify-between">
-          <h2 className="text-base font-semibold text-white">Project Settings</h2>
+          <h2 className="text-base font-semibold text-ui-strong">Project Settings</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-[#333333] px-2 py-0.5 text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+            className="rounded border border-ui-border px-2 py-0.5 text-xs text-ui-fg hover:bg-ui-hover"
           >
             Close
           </button>
@@ -209,16 +209,16 @@ export default function ProjectSettings({
         {loadError ? (
           <p
             role="alert"
-            className="mb-3 shrink-0 rounded border border-[#5a1d1d] bg-[#2d1e1e] p-2 text-xs text-red-300"
+            className="mb-3 shrink-0 rounded border border-ui-error-border bg-ui-error-bg p-2 text-xs text-ui-error"
           >
             {loadError}
           </p>
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-          <section className="rounded border border-[#333333] p-3">
+          <section className="rounded border border-ui-border p-3">
             <label
               htmlFor="project-name"
-              className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[#808080]"
+              className="mb-2 block text-xs font-semibold uppercase tracking-wide text-ui-muted"
             >
               Project Name
             </label>
@@ -230,12 +230,12 @@ export default function ProjectSettings({
                 setConfig((prev) => ({ ...prev, project_name: e.target.value }))
               }
               placeholder="e.g. Todo API"
-              className="w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1.5 text-sm text-[#cccccc] placeholder:text-[#666666] focus:border-[#3794ff] focus:outline-none"
+              className="w-full rounded border border-ui-border bg-ui-bg px-2 py-1.5 text-sm text-ui-fg placeholder:text-ui-faint focus:border-ui-accent focus:outline-none"
             />
           </section>
 
-          <section className="rounded border border-[#333333] p-3">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+          <section className="rounded border border-ui-border p-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ui-muted">
               Default Sandbox Mode
             </div>
             <label className="mb-2 flex items-center gap-2 text-sm">
@@ -262,11 +262,11 @@ export default function ProjectSettings({
             </label>
           </section>
 
-          <section className="rounded border border-[#333333] p-3">
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+          <section className="rounded border border-ui-border p-3">
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ui-muted">
               Memory Limit
             </div>
-            <p className="mb-2 text-xs text-[#808080]">
+            <p className="mb-2 text-xs text-ui-muted">
               Docker terminals only. Native terminals have no limit. A change applies to
               Docker terminals opened after you save.
             </p>
@@ -275,7 +275,7 @@ export default function ProjectSettings({
               onChange={(e) =>
                 setConfig((prev) => ({ ...prev, mem_limit: e.target.value }))
               }
-              className="w-full rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-sm text-[#cccccc]"
+              className="w-full rounded border border-ui-border bg-ui-bg px-2 py-1 text-sm text-ui-fg"
             >
               {memoryLimitChoices(config.mem_limit).map((option) => (
                 <option key={option.value} value={option.value}>
@@ -284,23 +284,23 @@ export default function ProjectSettings({
               ))}
             </select>
             {isBelowRecommended(config.mem_limit) ? (
-              <div className="mt-2 rounded border border-yellow-600/70 bg-yellow-500/15 px-2 py-1 text-xs text-yellow-300">
+              <div className="mt-2 rounded border border-ui-warn-border bg-ui-warn-bg px-2 py-1 text-xs text-ui-warn">
                 Below {RECOMMENDED_MIN_GB} GB: AI CLIs such as Claude Code and Codex are
                 likely to be stopped for running out of memory.
               </div>
             ) : null}
             {showMemoryWarning ? (
-              <div className="mt-2 rounded border border-yellow-600/70 bg-yellow-500/15 px-2 py-1 text-xs text-yellow-300">
+              <div className="mt-2 rounded border border-ui-warn-border bg-ui-warn-bg px-2 py-1 text-xs text-ui-warn">
                 Warning: selected memory is above half of system RAM (~{systemRamGb}g).
               </div>
             ) : null}
           </section>
 
-          <section className="rounded border border-[#333333] p-3">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+          <section className="rounded border border-ui-border p-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ui-muted">
               Default Handoff Method
             </div>
-            <p className="mb-3 text-xs text-[#808080]">
+            <p className="mb-3 text-xs text-ui-muted">
               Saved to `.handover/config.yml` in the project repo for team sharing.
             </p>
             <div className="mb-2">
@@ -315,7 +315,7 @@ export default function ProjectSettings({
                 />
                 Summary File
               </label>
-              <p className="mt-1 pl-5 text-xs text-[#808080]">
+              <p className="mt-1 pl-5 text-xs text-ui-muted">
                 Default for AI handoffs. Source AI writes `.handover/handoffs/latest.md`;
                 backend waits up to 60s for the file, then prompts the target. Both
                 terminals must be connected.
@@ -333,7 +333,7 @@ export default function ProjectSettings({
                 />
                 Git Commit
               </label>
-              <p className="mt-1 pl-5 text-xs text-[#808080]">
+              <p className="mt-1 pl-5 text-xs text-ui-muted">
                 Team checkpoint for switching teams on the same repo. Commits changes,
                 then prompts the receiving terminal only.
               </p>
@@ -341,11 +341,11 @@ export default function ProjectSettings({
           </section>
 
           {config.handoff_method === 'summary' ? (
-            <section className="rounded border border-[#333333] p-3">
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+            <section className="rounded border border-ui-border p-3">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ui-muted">
                 Summary Handoff Template
               </div>
-              <p className="mb-3 text-xs text-[#808080]">
+              <p className="mb-3 text-xs text-ui-muted">
                 Guides what the source AI includes when writing `.handover/handoffs/latest.md`.
               </p>
               <div className="space-y-3">
@@ -365,7 +365,7 @@ export default function ProjectSettings({
                       />
                       {template.label}
                     </label>
-                    <p className="mt-1 pl-5 text-xs text-[#808080]">
+                    <p className="mt-1 pl-5 text-xs text-ui-muted">
                       {template.description}
                     </p>
                   </div>
@@ -374,11 +374,11 @@ export default function ProjectSettings({
             </section>
           ) : null}
 
-          <section className="rounded-lg border-2 border-[#3794ff]/40 bg-[#1e1e1e] p-4">
-            <h3 className="mb-1 text-lg font-bold text-white">
+          <section className="rounded-lg border-2 border-ui-accent/40 bg-ui-bg p-4">
+            <h3 className="mb-1 text-lg font-bold text-ui-strong">
               Custom API Endpoints &amp; Keys
             </h3>
-            <p className="mb-4 text-xs text-[#808080]">
+            <p className="mb-4 text-xs text-ui-muted">
               Passed into Docker containers as environment variables when you start a
               terminal.
             </p>
@@ -408,7 +408,7 @@ export default function ProjectSettings({
                     type="button"
                     title="Remove variable"
                     onClick={() => removeCustomEnvVar(row.id)}
-                    className="flex size-9 shrink-0 items-center justify-center rounded border border-red-900/60 bg-red-950/40 text-lg font-bold text-red-400 hover:bg-red-900/50 hover:text-red-300"
+                    className="flex size-9 shrink-0 items-center justify-center rounded border border-ui-error-border bg-ui-error-bg text-lg font-bold text-ui-error hover:bg-ui-error-bg hover:text-ui-error"
                   >
                     ×
                   </button>
@@ -419,20 +419,20 @@ export default function ProjectSettings({
             <button
               type="button"
               onClick={addCustomEnvVar}
-              className="mt-4 w-full rounded-md border border-[#3794ff] bg-[#252526] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2a2d2e]"
+              className="mt-4 w-full rounded-md border border-ui-accent bg-ui-panel px-4 py-3 text-sm font-semibold text-ui-strong hover:bg-ui-hover"
             >
               + Add Environment Variable
             </button>
           </section>
         </div>
 
-        {errorText ? <p className="mt-3 shrink-0 text-xs text-red-300">{errorText}</p> : null}
+        {errorText ? <p className="mt-3 shrink-0 text-xs text-ui-error">{errorText}</p> : null}
         <div className="mt-4 flex shrink-0 justify-end">
           <button
             type="button"
             disabled={isSaving}
             onClick={() => void handleSave()}
-            className="rounded border border-[#333333] bg-[#37373d] px-4 py-2 text-sm font-medium text-white hover:bg-[#2a2d2e] disabled:opacity-50"
+            className="rounded border border-ui-border bg-ui-active px-4 py-2 text-sm font-medium text-ui-strong hover:bg-ui-hover disabled:opacity-50"
           >
             {isSaving ? 'Saving...' : 'Save'}
           </button>

@@ -1,6 +1,7 @@
 // Handlers return `Result<_, Response>` (axum's idiom); the large Err is fine.
 #![allow(clippy::result_large_err)]
 
+mod appearance;
 mod auth;
 mod docker;
 mod governor;
@@ -293,6 +294,21 @@ async fn get_terminal_preferences(State(ctx): State<ServerCtx>) -> Json<Value> {
         "docker_shell_config": prefs.docker_shell_config,
         "native_shells": native_shells,
     }))
+}
+
+async fn get_appearance(State(ctx): State<ServerCtx>) -> Json<appearance::Appearance> {
+    Json(ctx.projects.appearance().await)
+}
+
+/// Replaces the whole Appearance (the chosen Theme and imported Themes).
+async fn put_appearance(
+    State(ctx): State<ServerCtx>,
+    Json(next): Json<appearance::Appearance>,
+) -> Result<Json<appearance::Appearance>, Response> {
+    next.validate()
+        .map_err(|message| api_err(StatusCode::UNPROCESSABLE_ENTITY, message))?;
+    ctx.projects.set_appearance(next).await;
+    Ok(get_appearance(State(ctx)).await)
 }
 
 async fn put_terminal_preferences(
@@ -756,6 +772,7 @@ fn app(ctx: ServerCtx, token: auth::AuthToken) -> Router {
             "/api/terminal-preferences",
             get(get_terminal_preferences).put(put_terminal_preferences),
         )
+        .route("/api/appearance", get(get_appearance).put(put_appearance))
         .route("/api/projects", get(list_projects).post(create_project))
         .route("/api/folders/settings", get(folder_settings))
         .route(
@@ -1045,6 +1062,30 @@ mod tests {
             )
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn appearance_saves_a_theme_and_refuses_a_broken_one() {
+        let h = harness(FakeSandbox::default()).await;
+        let (_, a) = h.call("GET", "/api/appearance", Value::Null).await;
+        assert_eq!(a, json!({ "imported_themes": [] }), "the default theme");
+        let saved = json!({ "theme": "imported:mine", "imported_themes": [
+            { "id": "imported:mine", "name": "Mine",
+              "colors": { "background": "#000000", "foreground": "#dddddd" } }
+        ]});
+        let (status, a) = h.call("PUT", "/api/appearance", saved.clone()).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(a, saved);
+        let (status, _) = h
+            .call(
+                "PUT",
+                "/api/appearance",
+                json!({ "imported_themes": [{ "id": "x", "name": "X", "colors": {} }] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let (_, a) = h.call("GET", "/api/appearance", Value::Null).await;
+        assert_eq!(a, saved, "a refused save changes nothing");
     }
 
     #[tokio::test]

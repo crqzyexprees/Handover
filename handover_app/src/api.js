@@ -96,6 +96,25 @@ export async function saveTerminalPreferences(changes) {
   })
 }
 
+/**
+ * The user's Appearance: `{ theme?, imported_themes: [{ id, name, colors }] }`.
+ * No `theme` means the default one.
+ */
+export async function getAppearance() {
+  return request(async () => {
+    const res = await client.get('/api/appearance')
+    return res.data
+  })
+}
+
+/** Replaces the whole Appearance; the backend refuses a malformed one. */
+export async function saveAppearance(appearance) {
+  return request(async () => {
+    const res = await client.put('/api/appearance', appearance)
+    return res.data
+  })
+}
+
 /** Project Settings a folder already carries: `{ has_settings, sandbox_mode }`. */
 export async function getFolderSettings(path) {
   return request(async () => {

@@ -16,9 +16,9 @@ const STATUS_LABEL = {
 }
 
 const STATUS_COLOR = {
-  connecting: 'text-yellow-400',
-  connected: 'text-green-400',
-  disconnected: 'text-red-400',
+  connecting: 'text-ui-warn',
+  connected: 'text-ui-ok',
+  disconnected: 'text-ui-error',
 }
 
 /**
@@ -142,7 +142,7 @@ export default function TerminalView({
       }
       aria-hidden={!isActive}
     >
-      <div className="box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#1e1e1e]">
+      <div className="box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ui-bg">
         <div
           className="relative min-h-0 min-w-0 flex-1"
           onClick={() => {
@@ -153,14 +153,14 @@ export default function TerminalView({
           <div ref={containerRef} className="h-full min-h-0 min-w-0" />
           {isActive ? (
             <div className="pointer-events-none absolute right-2 bottom-2 z-10">
-              <div className="flex items-center gap-1.5 rounded bg-[#1e1e1e]/80 px-2 py-1 text-[10px]">
+              <div className="flex items-center gap-1.5 rounded bg-ui-bg/80 px-2 py-1 text-[10px]">
                 <span className={STATUS_COLOR[connectionStatus] ?? STATUS_COLOR.disconnected}>
                   ● {STATUS_LABEL[connectionStatus] ?? connectionStatus}
                 </span>
                 {stats != null && (
                   <span
                     className={
-                      memOverLimit ? 'text-[#ef4444]' : 'text-[#808080]'
+                      memOverLimit ? 'text-ui-error' : 'text-ui-muted'
                     }
                   >
                     {memory.text} | {stats.cpu_percent}% CPU
@@ -170,7 +170,7 @@ export default function TerminalView({
                   <button
                     type="button"
                     onClick={() => sessionRef.current?.reconnect()}
-                    className="pointer-events-auto cursor-pointer border-0 bg-transparent p-0 text-[#808080] hover:text-[#cccccc]"
+                    className="pointer-events-auto cursor-pointer border-0 bg-transparent p-0 text-ui-muted hover:text-ui-fg"
                     title="Reconnect terminal"
                     aria-label="Reconnect terminal"
                   >
@@ -180,7 +180,7 @@ export default function TerminalView({
                 <button
                   type="button"
                   onClick={() => sessionRef.current?.clear()}
-                  className="pointer-events-auto cursor-pointer border-0 bg-transparent p-0 text-[#808080] leading-none hover:text-[#a0a0a0]"
+                  className="pointer-events-auto cursor-pointer border-0 bg-transparent p-0 text-ui-muted leading-none hover:text-ui-muted"
                   title="Clear terminal"
                   aria-label="Clear terminal"
                 >

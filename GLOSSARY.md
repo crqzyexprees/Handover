@@ -44,6 +44,14 @@ _Avoid_: app settings, global config
 A user's own setup for a Shell: rc and profile files, plugin folders such as Oh My Zsh, and tool settings such as the Starship prompt's. Never their command history. `native` Instances use it whenever the user has one; a `docker` Instance gets a copy, taken as it opens, only when Terminal Preferences say so, and otherwise starts from the Default Shell Setup. One switch covers both Shells.
 _Avoid_: dotfiles, shell profile
 
+**Theme**:
+The colors of every terminal and of the window around them (sidebar, tabs, dialogs), all from one terminal color scheme: background, foreground, cursor, selection and the 16 ANSI colors. Handover ships some (Dark, the default; Black; OLED, black everywhere; Light; and popular open-source ones such as Dracula and Nord); others are imported from another terminal's theme file. Changing it recolors open terminals at once.
+_Avoid_: color scheme, skin, dark mode
+
+**Appearance**:
+One user's chosen Theme and the Themes they imported. Kept in the app like Terminal Preferences, never in Project Settings.
+_Avoid_: theme settings, UI preferences
+
 **Default Shell Setup**:
 Handover's own ready-to-use setup for a Shell: completion, history search, directory jumping and a prompt, plus suggestions and highlighting for zsh. Every `docker` Instance without a Shell Config starts from it; a `native` zsh Instance uses it only when the user has no zsh setup at all, and says so. Never written into the user's home.
 _Avoid_: default dotfiles, starter config

@@ -12,6 +12,7 @@
  * length units), and on reconnect asks only for what it missed, so a
  * dropped connection never restarts the running CLI. See handover_rust/src/pty.rs.
  */
+import { BUILTIN_THEMES, DEFAULT_THEME_ID } from './themes/builtinThemes.js'
 const CONTROL_PREFIX = '__handover_control__:'
 const REGISTRY_KEY = '__handover_terminal_sessions__'
 const MAX_AUTO_RECONNECTS = 5
@@ -37,12 +38,19 @@ export const TERMINAL_OPTIONS = {
   fontFamily: 'JetBrains Mono, Fira Code, monospace',
   rightClickSelectsWord: true,
   scrollback: 5000,
-  theme: {
-    background: '#0f1117',
-    foreground: '#e2e8f0',
-    cursor: '#60a5fa',
-    selectionBackground: '#264f78',
-  },
+  /** Replaced by setTerminalTheme once the user's Theme is known. */
+  theme: { ...BUILTIN_THEMES.find((t) => t.id === DEFAULT_THEME_ID).colors },
+}
+
+/**
+ * Recolors every open terminal and the ones opened after. A
+ * `minimumContrastRatio` above 1 makes xterm lighten or darken text that
+ * would vanish (a prompt in white on a light theme), as VS Code does.
+ */
+export function setTerminalTheme(theme, minimumContrastRatio = 1) {
+  TERMINAL_OPTIONS.theme = theme
+  TERMINAL_OPTIONS.minimumContrastRatio = minimumContrastRatio
+  for (const session of registry().values()) session.setTheme(theme, minimumContrastRatio)
 }
 
 function registry() {
@@ -200,6 +208,12 @@ export class TerminalSession {
   setActive(active) {
     this.#active = Boolean(active)
     if (!this.#active) this.#cancelFit()
+  }
+
+  setTheme(theme, minimumContrastRatio = 1) {
+    if (this.#disposed) return
+    this.#term.options.theme = theme
+    this.#term.options.minimumContrastRatio = minimumContrastRatio
   }
 
   fit() {

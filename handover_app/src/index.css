@@ -1,15 +1,59 @@
 @import 'tailwindcss';
 
-@theme {
-  --color-app-bg: #0f1117;
-  --color-app-fg: #f9fafb;
-  --color-app-sidebar: #111827;
-  --color-app-surface: #1f2937;
+/*
+ * The app's colors come from the user's Theme (src/themes): uiColors()
+ * derives these variables from the terminal colors and theme.js sets them
+ * on <html>. The values below are the Dark theme, for the first paint.
+ * Use them as bg-ui-panel, text-ui-muted, border-ui-border and so on.
+ */
+@theme inline {
+  --color-ui-bg: var(--ui-bg);
+  --color-ui-sidebar: var(--ui-sidebar);
+  --color-ui-panel: var(--ui-panel);
+  --color-ui-hover: var(--ui-hover);
+  --color-ui-active: var(--ui-active);
+  --color-ui-border: var(--ui-border);
+  --color-ui-fg: var(--ui-fg);
+  --color-ui-strong: var(--ui-strong);
+  --color-ui-muted: var(--ui-muted);
+  --color-ui-faint: var(--ui-faint);
+  --color-ui-accent: var(--ui-accent);
+  --color-ui-accent-bg: var(--ui-accent-bg);
+  --color-ui-warn: var(--ui-warn);
+  --color-ui-warn-bg: var(--ui-warn-bg);
+  --color-ui-warn-border: var(--ui-warn-border);
+  --color-ui-error: var(--ui-error);
+  --color-ui-error-bg: var(--ui-error-bg);
+  --color-ui-error-border: var(--ui-error-border);
+  --color-ui-ok: var(--ui-ok);
+  --color-ui-ok-bg: var(--ui-ok-bg);
+  --color-ui-ok-border: var(--ui-ok-border);
 }
 
 @layer base {
   :root {
     color-scheme: dark;
+    --ui-bg: #1e1e1e;
+    --ui-sidebar: #181818;
+    --ui-panel: #252525;
+    --ui-hover: #2c2c2c;
+    --ui-active: #353535;
+    --ui-border: #333333;
+    --ui-fg: #cccccc;
+    --ui-strong: #ebebeb;
+    --ui-muted: #7e7e7e;
+    --ui-faint: #606060;
+    --ui-accent: #3b8eea;
+    --ui-accent-bg: #23303f;
+    --ui-warn: #f5f543;
+    --ui-warn-bg: #3c3c23;
+    --ui-warn-border: #70702c;
+    --ui-error: #f14c4c;
+    --ui-error-bg: #3c2424;
+    --ui-error-border: #6e2f2f;
+    --ui-ok: #23d18b;
+    --ui-ok-bg: #1f372d;
+    --ui-ok-border: #206247;
   }
 
   html,
@@ -20,8 +64,8 @@
   }
 
   body {
-    background-color: #0f1117;
-    color: #f9fafb;
+    background-color: var(--ui-bg);
+    color: var(--ui-fg);
   }
 
   #root {

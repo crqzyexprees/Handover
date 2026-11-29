@@ -22,39 +22,39 @@ function RamBar({ system }) {
 
   const barColor =
     percent >= emergencyAt
-      ? 'bg-red-500'
+      ? 'bg-ui-error'
       : percent >= suspendAt
-        ? 'bg-yellow-500'
-        : 'bg-[#3794ff]'
+        ? 'bg-ui-warn'
+        : 'bg-ui-accent'
 
   return (
-    <section className="rounded border border-[#333333] p-3">
+    <section className="rounded border border-ui-border p-3">
       <div className="mb-2 flex items-baseline justify-between text-xs">
-        <span className="font-semibold uppercase tracking-wide text-[#808080]">
+        <span className="font-semibold uppercase tracking-wide text-ui-muted">
           System RAM
         </span>
-        <span className="text-[#cccccc]">
+        <span className="text-ui-fg">
           {formatMb(system.ram_used_mb)} / {formatMb(system.ram_total_mb)} (
           {formatPercent(percent)})
         </span>
       </div>
-      <div className="relative h-3 overflow-hidden rounded bg-[#1e1e1e]">
+      <div className="relative h-3 overflow-hidden rounded bg-ui-bg">
         <div
           className={`h-full transition-all duration-300 ${barColor}`}
           style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
         />
         <div
-          className="absolute top-0 h-full w-px bg-yellow-400/80"
+          className="absolute top-0 h-full w-px bg-ui-warn/80"
           style={{ left: `${suspendAt}%` }}
           title={`Suspend threshold (${suspendAt}%)`}
         />
         <div
-          className="absolute top-0 h-full w-px bg-red-400/80"
+          className="absolute top-0 h-full w-px bg-ui-error/80"
           style={{ left: `${emergencyAt}%` }}
           title={`Emergency threshold (${emergencyAt}%)`}
         />
       </div>
-      <div className="mt-2 flex justify-between text-[10px] text-[#808080]">
+      <div className="mt-2 flex justify-between text-[10px] text-ui-muted">
         <span>Suspend at {suspendAt}%</span>
         <span>Emergency at {emergencyAt}%</span>
       </div>
@@ -108,13 +108,13 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
       <div
         role="dialog"
         aria-modal="true"
-        className="flex max-h-[min(640px,90vh)] w-full max-w-3xl flex-col rounded-md border border-[#333333] bg-[#252526] text-[#cccccc] shadow-2xl"
+        className="flex max-h-[min(640px,90vh)] w-full max-w-3xl flex-col rounded-md border border-ui-border bg-ui-panel text-ui-fg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[#333333] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-ui-border px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">Resources</h2>
-            <p className="mt-0.5 text-xs text-[#808080]">
+            <p className="mt-0.5 text-xs text-ui-muted">
               System and terminal usage — refreshes every 5s
             </p>
           </div>
@@ -123,14 +123,14 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
               type="button"
               onClick={() => void loadResources()}
               disabled={loading}
-              className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e] disabled:opacity-40"
+              className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover disabled:opacity-40"
             >
               Refresh
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-[#333333] bg-[#1e1e1e] px-2 py-1 text-xs hover:bg-[#2a2d2e]"
+              className="rounded border border-ui-border bg-ui-bg px-2 py-1 text-xs hover:bg-ui-hover"
             >
               Close
             </button>
@@ -140,24 +140,24 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <RamBar system={resources?.system} />
 
-          <section className="rounded border border-[#333333] p-3">
+          <section className="rounded border border-ui-border p-3">
             <div className="mb-3 flex items-center justify-between text-xs">
-              <span className="font-semibold uppercase tracking-wide text-[#808080]">
+              <span className="font-semibold uppercase tracking-wide text-ui-muted">
                 Terminals
               </span>
-              <span className="text-[#808080]">
+              <span className="text-ui-muted">
                 Project {projectState} · {instances.length} instance
                 {instances.length === 1 ? '' : 's'}
               </span>
             </div>
 
             {instances.length === 0 ? (
-              <p className="text-xs text-[#808080]">No terminals for this project.</p>
+              <p className="text-xs text-ui-muted">No terminals for this project.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[480px] text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#333333] text-[#808080]">
+                    <tr className="border-b border-ui-border text-ui-muted">
                       <th className="pb-2 pr-3 font-medium">Terminal</th>
                       <th className="pb-2 pr-3 font-medium">Sandbox</th>
                       <th className="pb-2 pr-3 font-medium">Shell running</th>
@@ -177,7 +177,7 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
                       return (
                         <tr
                           key={row.instance_id}
-                          className="border-b border-[#333333]/60 last:border-0"
+                          className="border-b border-ui-border/60 last:border-0"
                         >
                           <td className="py-2 pr-3">{row.label ?? row.instance_id}</td>
                           <td className="py-2 pr-3 capitalize">
@@ -187,8 +187,8 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
                             <span
                               className={
                                 row.connected
-                                  ? 'text-green-400'
-                                  : 'text-[#808080]'
+                                  ? 'text-ui-ok'
+                                  : 'text-ui-muted'
                               }
                             >
                               {row.connected ? 'Yes' : 'No'}
@@ -209,7 +209,7 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
         </div>
 
         {errorText ? (
-          <p className="shrink-0 border-t border-[#333333] px-4 py-2 text-xs text-red-300">
+          <p className="shrink-0 border-t border-ui-border px-4 py-2 text-xs text-ui-error">
             {errorText}
           </p>
         ) : null}

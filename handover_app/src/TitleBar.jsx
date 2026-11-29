@@ -9,7 +9,7 @@ function WindowButton({ label, onClick, children }) {
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="flex h-full w-9 items-center justify-center text-[#cccccc] hover:bg-[#3a3a3a] active:bg-[#454545]"
+      className="flex h-full w-9 items-center justify-center text-ui-fg hover:bg-ui-hover active:bg-ui-active"
     >
       {children}
     </button>
@@ -22,7 +22,7 @@ export default function TitleBar() {
   const win = getCurrentWindow()
 
   return (
-    <header className="flex h-6 shrink-0 select-none items-stretch border-b border-[#333333] bg-[#252526] text-[#cccccc]">
+    <header className="flex h-6 shrink-0 select-none items-stretch border-b border-ui-border bg-ui-panel text-ui-fg">
       <div
         data-tauri-drag-region
         className="flex min-w-0 flex-1 items-center justify-center px-2 text-[11px] font-medium tracking-wide"

@@ -27,26 +27,26 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-md border border-[#333333] bg-[#252526] p-5 text-[#cccccc] shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
         <div className="mb-4 flex shrink-0 items-center justify-between">
-          <h2 className="text-base font-semibold text-white">Terminal Preferences</h2>
+          <h2 className="text-base font-semibold text-ui-strong">Terminal Preferences</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-[#333333] px-2 py-0.5 text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+            className="rounded border border-ui-border px-2 py-0.5 text-xs text-ui-fg hover:bg-ui-hover"
           >
             Close
           </button>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-          <p className="text-xs text-[#808080]">
+          <p className="text-xs text-ui-muted">
             Your own choices, for every project. They apply to terminals you open from now on;
             open terminals keep their shell.
           </p>
 
-          <section className="rounded border border-[#333333] p-3">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+          <section className="rounded border border-ui-border p-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ui-muted">
               Shell
             </div>
             <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Shell">
@@ -63,10 +63,10 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
                     />
                     <span>{s}</span>
                     {!prefs.shell_chosen && s === prefs.shell ? (
-                      <span className="text-[11px] text-[#808080]">your login shell</span>
+                      <span className="text-[11px] text-ui-muted">your login shell</span>
                     ) : null}
                     {native ? null : (
-                      <span className="text-[11px] text-[#d7ba7d]">
+                      <span className="text-[11px] text-ui-warn">
                         not installed on this computer; Docker terminals only
                       </span>
                     )}
@@ -74,7 +74,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
                 )
               })}
             </div>
-            <p className="mt-2 text-[11px] text-[#808080]">
+            <p className="mt-2 text-[11px] text-ui-muted">
               Native terminals run your installed shell with your own setup (zsh without one gets
               Handover&apos;s default setup, outside your home folder). Docker terminals have both
               shells, set up with completion, fzf, zoxide and Starship, plus autosuggestions and
@@ -82,8 +82,8 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
             </p>
           </section>
 
-          <section className="rounded border border-[#333333] p-3">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#808080]">
+          <section className="rounded border border-ui-border p-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ui-muted">
               Docker terminals
             </div>
             <label className="flex items-start gap-2 text-sm">
@@ -95,7 +95,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
               />
               <span>
                 Use my shell config
-                <span className="block text-[11px] text-[#808080]">
+                <span className="block text-[11px] text-ui-muted">
                   Copies {configFiles} into each new Docker terminal (read-only, never into the
                   project). Never your command history. Off: Docker terminals use Handover&apos;s
                   default setup.
@@ -103,21 +103,21 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
               </span>
             </label>
             {ownConfig ? (
-              <p className="mt-2 rounded border border-[#5a4a1e] bg-[#2d2a1e] p-2 text-[11px] text-[#d7ba7d]">
+              <p className="mt-2 rounded border border-ui-warn-border bg-ui-warn-bg p-2 text-[11px] text-ui-warn">
                 Anything in those files, such as an exported API key or token, becomes readable by
                 the programs running in the sandbox, including AI agents.
               </p>
             ) : null}
           </section>
 
-          {errorText ? <p className="text-xs text-[#f48771]">{errorText}</p> : null}
+          {errorText ? <p className="text-xs text-ui-error">{errorText}</p> : null}
         </div>
 
         <div className="mt-4 flex shrink-0 justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-[#333333] px-3 py-1 text-xs text-[#cccccc] hover:bg-[#2a2d2e]"
+            className="rounded border border-ui-border px-3 py-1 text-xs text-ui-fg hover:bg-ui-hover"
           >
             Cancel
           </button>
@@ -125,7 +125,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
             type="button"
             disabled={isSaving}
             onClick={() => void handleSave()}
-            className="rounded border border-[#333333] bg-[#37373d] px-3 py-1 text-xs font-medium text-white hover:bg-[#2a2d2e] disabled:opacity-50"
+            className="rounded border border-ui-border bg-ui-active px-3 py-1 text-xs font-medium text-ui-strong hover:bg-ui-hover disabled:opacity-50"
           >
             {isSaving ? 'Saving…' : 'Save'}
           </button>
