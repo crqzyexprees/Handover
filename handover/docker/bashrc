@@ -1,0 +1,19 @@
+# Handover's Default Shell Setup for bash in Docker terminals without the
+# user's own Shell Config. Copied into the container's home only.
+
+# Ubuntu's standard setup: colors, aliases, history, bash-completion.
+[ -r /etc/skel/.bashrc ] && . /etc/skel/.bashrc
+
+case $- in
+  *i*) ;;
+  *) return ;;
+esac
+
+# fzf: Ctrl-R history, Ctrl-T files, Alt-C directories
+[ -r /usr/share/doc/fzf/examples/key-bindings.bash ] && . /usr/share/doc/fzf/examples/key-bindings.bash
+
+# zoxide: `z <part of a path>` jumps to a directory you've visited
+command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
+
+# Prompt
+command -v starship >/dev/null 2>&1 && eval "$(starship init bash)"

@@ -33,16 +33,20 @@ A Project's name, Default Sandbox Mode, Memory Limit, Handoff Method, Handoff Te
 _Avoid_: Project config, preferences
 
 **Shell**:
-The program an Instance's terminal runs: `bash` or `zsh`. Chosen from Terminal Preferences when the Instance opens and fixed for its life, like its Sandbox Mode.
+The program an Instance's terminal runs: `bash` or `zsh`. Chosen from Terminal Preferences when the Instance opens and fixed for its life, like its Sandbox Mode, so a shell restarted in the same Instance is the same Shell. A Project never chooses it.
 _Avoid_: terminal type, console
 
 **Terminal Preferences**:
-One user's own choices for new Instances, for every Project: their Shell, and whether `docker` Instances get their Shell Config. Kept in the app, never in Project Settings, because they are personal, not the team's.
+One user's own choices for new Instances, for every Project: their Shell, and whether `docker` Instances get their Shell Config. Kept in the app, never in Project Settings, because they are personal, not the team's. Until the user picks a Shell, it is their login shell (bash if that is neither); picking one, from anywhere, saves it.
 _Avoid_: app settings, global config
 
 **Shell Config**:
-A user's own setup for a Shell: rc and profile files, plugin folders such as Oh My Zsh, and the Starship prompt config. `native` Instances always use it; a `docker` Instance gets a read-only copy only when Terminal Preferences say so, and otherwise starts from the sandbox image's default setup.
+A user's own setup for a Shell: rc and profile files, plugin folders such as Oh My Zsh, and tool settings such as the Starship prompt's. Never their command history. `native` Instances use it whenever the user has one; a `docker` Instance gets a copy, taken as it opens, only when Terminal Preferences say so, and otherwise starts from the Default Shell Setup. One switch covers both Shells.
 _Avoid_: dotfiles, shell profile
+
+**Default Shell Setup**:
+Handover's own ready-to-use setup for a Shell: completion, history search, directory jumping and a prompt, plus suggestions and highlighting for zsh. Every `docker` Instance without a Shell Config starts from it; a `native` zsh Instance uses it only when the user has no zsh setup at all, and says so. Never written into the user's home.
+_Avoid_: default dotfiles, starter config
 
 **Handoff**:
 Passing a Project's in-progress work from one Instance's AI to another's, so the second can continue where the first stopped.

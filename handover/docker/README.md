@@ -8,19 +8,25 @@ Pre-installed CLIs (on `PATH` inside every sandbox):
 - `codex` — OpenAI Codex CLI (`@openai/codex`)
 - `cursor-agent` / `agent` — Cursor CLI
 
-Shells: `bash` and `zsh`, picked per terminal from **Terminal Preferences**
-(the **+** menu). zsh comes with completion, `zsh-autosuggestions`,
-`zsh-syntax-highlighting`, `fzf` key bindings (Ctrl-R / Ctrl-T / Alt-C),
-`zoxide` (`z`) and the Starship prompt, set up by [`zshrc`](zshrc). Turn on
-"Use my shell config" to get your own setup instead: `~/.zshrc`,
-`~/.zprofile`, `~/.zshenv`, `~/.zlogin`, `~/.p10k.zsh`, `~/.oh-my-zsh`,
-`~/.zsh`, `~/.zinit`, `~/.antidote`, `~/.config/zsh` for zsh, or `~/.bashrc`,
+Shells: `bash` and `zsh`, picked from **Terminal Preferences** (the **+**
+menu); until you pick, new terminals use your login shell. Without your own
+config, Docker terminals start from Handover's Default Shell Setup:
+completion, `fzf` key bindings (Ctrl-R / Ctrl-T / Alt-C), `zoxide` (`z`) and
+the Starship prompt, plus `zsh-autosuggestions` and `zsh-syntax-highlighting`
+for zsh ([`zshrc`](zshrc), [`bashrc`](bashrc)). Native zsh uses the same
+setup when you have no zsh setup of your own, from Handover's data folder,
+never your home (history still goes to `~/.zsh_history`).
+
+Turn on "Use my shell config" to get your own setup instead, copied
+read-only into each new container as it opens: `~/.zshrc`, `~/.zprofile`,
+`~/.zshenv`, `~/.zlogin`, `~/.p10k.zsh`, `~/.oh-my-zsh`, `~/.zsh`,
+`~/.zinit`, `~/.antidote`, `~/.config/zsh` for zsh, or `~/.bashrc`,
 `~/.bash_profile`, `~/.bash_aliases`, `~/.profile`, `~/.bash_it`,
-`~/.oh-my-bash` for bash, plus `~/.config/starship.toml`, are copied
-read-only into the container. It is off by default, because anything in those
-files (an exported API key, say) becomes readable inside the sandbox. A tool
-your setup starts must be in the image to work there; others print "command
-not found" and the shell carries on.
+`~/.oh-my-bash` for bash, plus `~/.config/starship.toml` and atuin's settings
+(`~/.config/atuin`, never its history). It is off by default, because
+anything in those files (an exported API key, say) becomes readable inside
+the sandbox. The image also has `atuin` for setups that start it; any other
+tool your setup starts prints "command not found" and the shell carries on.
 
 **Secrets:** API keys and auth files are **not** baked into the image and must
 never be committed. At container start Handover may forward host env vars

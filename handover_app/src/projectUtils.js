@@ -34,3 +34,14 @@ export function shellAvailable(prefs, shell, sandboxMode) {
   if (sandboxMode === 'docker') return true
   return prefs?.native_shells?.includes(shell) ?? true
 }
+
+/**
+ * What the Terminal Preferences window saves. The shell is left out while
+ * it is still the login shell and the user didn't change it, so the
+ * default keeps following their login shell.
+ */
+export function preferenceChanges(prefs, shell, dockerShellConfig) {
+  const changes = { docker_shell_config: dockerShellConfig }
+  if (prefs.shell_chosen || shell !== prefs.shell) changes.shell = shell
+  return changes
+}

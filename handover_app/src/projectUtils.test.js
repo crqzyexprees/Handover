@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { getTerminalSidebarLabel, shellAvailable, terminalKindLabel } from './projectUtils.js'
+import {
+  getTerminalSidebarLabel,
+  preferenceChanges,
+  shellAvailable,
+  terminalKindLabel,
+} from './projectUtils.js'
 
 describe('terminal labels', () => {
   it('name where a terminal runs and its shell', () => {
@@ -22,5 +27,24 @@ describe('shellAvailable', () => {
   it('native terminals need the shell installed', () => {
     expect(shellAvailable(prefs, 'zsh', 'native')).toBe(false)
     expect(shellAvailable(prefs, 'bash', 'native')).toBe(true)
+  })
+})
+
+describe('preferenceChanges', () => {
+  const loginZsh = { shell: 'zsh', shell_chosen: false }
+  it('keeps following the login shell when only the config switch changed', () => {
+    expect(preferenceChanges(loginZsh, 'zsh', true)).toEqual({ docker_shell_config: true })
+  })
+  it('saves a different shell as a pick', () => {
+    expect(preferenceChanges(loginZsh, 'bash', false)).toEqual({
+      docker_shell_config: false,
+      shell: 'bash',
+    })
+  })
+  it('keeps an earlier pick saved', () => {
+    expect(preferenceChanges({ shell: 'bash', shell_chosen: true }, 'bash', false)).toEqual({
+      docker_shell_config: false,
+      shell: 'bash',
+    })
   })
 })

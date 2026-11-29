@@ -1,5 +1,5 @@
 """Backend lifecycle checks: idle exit, shells keep it alive, teardown on SIGTERM."""
-import json, os, signal, subprocess, sys, time, urllib.request, asyncio
+import atexit, json, os, signal, subprocess, sys, time, urllib.request, asyncio
 import websockets
 
 BIN, ROOT = sys.argv[1], sys.argv[2]
@@ -10,11 +10,17 @@ def check(name, cond):
     global ok
     print(("PASS " if cond else "FAIL ") + name); ok &= bool(cond)
 
+started = []
+# Never leave a backend running, even if a check crashes.
+atexit.register(lambda: [p.kill() for p in started if p.poll() is None])
+
 def start(port, idle):
     env = dict(os.environ, HANDOVER_TOKEN=TOKEN, HANDOVER_STATE_PATH=f"{ROOT}/state-{port}.json")
     args = [BIN, "--host", "127.0.0.1", "--port", str(port)] + (["--idle-exit-secs", str(idle)] if idle else [])
     p = subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    started.append(p)
     for _ in range(100):
+        if p.poll() is not None: raise SystemExit(f"backend on {port} exited at start (port in use?)")
         try:
             urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1); return p
         except Exception: time.sleep(0.1)
@@ -24,7 +30,10 @@ def api(port, method, path, body=None):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method,
         data=None if body is None else json.dumps(body).encode(),
         headers={"X-Handover-Token": TOKEN, "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read() or b"null")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"{method} {path} -> {e.code}: {e.read().decode(errors='replace')}")
 
 def wait_exit(p, secs):
     try: p.wait(secs); return True
@@ -76,6 +85,16 @@ inst = api(18803, "POST", "/api/instances/start", {"project_id": pid, "sandbox_m
 name = f"handover-{inst['id']}"
 running = subprocess.run(["docker", "ps", "-q", "--filter", f"name={name}"], capture_output=True, text=True).stdout.strip()
 check("docker container running", running != "")
+# Another backend starting (and stopping) leaves this one's terminals alone.
+other = start(18805, None)
+still = subprocess.run(["docker", "ps", "-q", "--filter", f"name={name}"], capture_output=True, text=True).stdout.strip()
+check("a second backend leaves a running backend's container", still != "")
+second = api(18803, "POST", "/api/instances/start", {"project_id": pid, "sandbox_mode": "docker"})
+check("a running backend still opens Docker terminals after another starts", bool(second.get("container_id")))
+api(18803, "DELETE", f"/api/instances/{second['id']}")
+other.send_signal(signal.SIGTERM); wait_exit(other, 20)
+still = subprocess.run(["docker", "ps", "-q", "--filter", f"name={name}"], capture_output=True, text=True).stdout.strip()
+check("a second backend stopping leaves it too", still != "")
 p.send_signal(signal.SIGTERM)
 check("SIGTERM exits", wait_exit(p, 20))
 left = subprocess.run(["docker", "ps", "-aq", "--filter", f"name={name}"], capture_output=True, text=True).stdout.strip()

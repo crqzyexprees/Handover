@@ -31,7 +31,7 @@ use crate::model::{
 };
 use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
-use crate::shell::{TerminalPreferences, PREFERENCES_KEY};
+use crate::shell::{PreferencesUpdate, TerminalPreferences, PREFERENCES_KEY};
 use crate::state::{self, monotonic_secs, Snapshot};
 
 #[derive(Debug)]
@@ -728,11 +728,16 @@ impl Projects {
         TerminalPreferences::from_app_config(&self.inner.read().await.app_config)
     }
 
-    /// Saves new Terminal Preferences; open Instances keep theirs.
-    pub async fn set_terminal_preferences(&self, prefs: TerminalPreferences) {
-        let value = serde_json::to_value(prefs).unwrap_or(Value::Null);
-        self.update_app_config(BTreeMap::from([(PREFERENCES_KEY.to_string(), value)]))
-            .await;
+    /// Saves what the user changed; open Instances keep theirs.
+    pub async fn update_terminal_preferences(&self, update: PreferencesUpdate) {
+        {
+            let mut inner = self.inner.write().await;
+            let saved = TerminalPreferences::merged_saved(&inner.app_config, update);
+            if let Some(map) = inner.app_config.as_object_mut() {
+                map.insert(PREFERENCES_KEY.to_string(), saved);
+            }
+        }
+        self.persist_or_warn("updating Terminal Preferences").await;
     }
 
     pub async fn update_app_config(&self, patch: BTreeMap<String, Value>) {

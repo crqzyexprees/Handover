@@ -64,9 +64,17 @@ RUN curl https://cursor.com/install -fsS | bash \
 RUN curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b /usr/local/bin \
     && starship --version
 
-# Default zsh setup for terminals without the user's own Shell Config;
+# Atuin shell history, for Shell Configs that use it; relocate onto PATH.
+# Handover's own default setups leave it off (fzf has Ctrl-R there).
+RUN curl --proto '=https' --tlsv1.2 -LsSf https://setup.atuin.sh | sh -s -- --no-modify-path \
+    && install -m 755 /root/.atuin/bin/atuin /usr/local/bin/atuin \
+    && rm -rf /root/.atuin \
+    && atuin --version
+
+# Default Shell Setups for terminals without the user's own Shell Config;
 # copied into $HOME at container start.
 COPY zshrc /etc/handover/zshrc
+COPY bashrc /etc/handover/bashrc
 
 # Writable HOME for the sandbox process, which runs as the host's (non-root)
 # UID. Host auth/config dirs are mounted in here read-only at runtime, and the

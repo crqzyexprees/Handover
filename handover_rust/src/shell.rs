@@ -65,8 +65,13 @@ impl Shell {
     /// Directories of the user's Shell Config (plugin managers and plugins).
     pub fn config_dirs(self) -> &'static [(&'static str, &'static str)] {
         match self {
-            Self::Bash => &[("~/.bash_it", ".bash_it"), ("~/.oh-my-bash", ".oh-my-bash")],
+            Self::Bash => &[
+                ("~/.bash_it", ".bash_it"),
+                ("~/.oh-my-bash", ".oh-my-bash"),
+                ATUIN_SETTINGS,
+            ],
             Self::Zsh => &[
+                ATUIN_SETTINGS,
                 ("~/.oh-my-zsh", ".oh-my-zsh"),
                 ("~/.zsh", ".zsh"),
                 ("~/.zinit", ".zinit"),
@@ -96,6 +101,58 @@ impl Shell {
 
 const STANDARD_DIRS: &str = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin";
 
+/// atuin's settings only: its history database (`~/.local/share/atuin`,
+/// every command ever run) and sync key are never part of a Shell Config.
+const ATUIN_SETTINGS: (&str, &str) = ("~/.config/atuin", ".config/atuin");
+
+/// The Default Shell Setup for zsh (the sandbox image ships the same file).
+pub const DEFAULT_ZSHRC: &str = include_str!("../../handover/docker/zshrc");
+
+/// zsh's own rule: the user has a zsh setup when `ZDOTDIR` is set or any
+/// of its startup files exists in their home.
+pub fn has_zsh_setup(home: &Path, zdotdir: Option<&std::ffi::OsStr>) -> bool {
+    zdotdir.is_some_and(|d| !d.is_empty())
+        || [".zshenv", ".zprofile", ".zshrc", ".zlogin"]
+            .iter()
+            .any(|f| home.join(f).exists())
+}
+
+/// Writes the Default Shell Setup for native zsh under `data_dir` (never
+/// the user's home) and returns the folder to use as `ZDOTDIR`. History
+/// still goes to `~/.zsh_history`, so it carries over to a setup of the
+/// user's own.
+pub fn native_default_zdotdir(data_dir: &Path) -> std::io::Result<PathBuf> {
+    let dir = data_dir.join("default-shell/zsh");
+    std::fs::create_dir_all(&dir)?;
+    let files = [
+        (
+            ".zshenv",
+            "# Handover's Default Shell Setup sets up completion itself.\nskip_global_compinit=1\n"
+                .to_string(),
+        ),
+        (
+            ".zshrc",
+            format!(
+                "# Written by Handover: its default zsh setup, used because you have none.\n\
+                 print -P \"%F{{244}}Using Handover's default zsh setup. Create ~/.zshrc to use your own.%f\"\n\
+                 HANDOVER_ZCOMPDUMP=\"$ZDOTDIR/.zcompdump\"\n\
+                 # Shells started from here read the user's own files again.\n\
+                 unset ZDOTDIR\n\
+                 source {:?}\n",
+                dir.join("default.zsh")
+            ),
+        ),
+        ("default.zsh", DEFAULT_ZSHRC.to_string()),
+    ];
+    for (name, content) in files {
+        let path = dir.join(name);
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(content.as_str()) {
+            std::fs::write(&path, content)?;
+        }
+    }
+    Ok(dir)
+}
+
 fn find_on_path(name: &str, path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
     std::env::split_paths(path?)
         .map(|dir| dir.join(name))
@@ -111,14 +168,25 @@ fn is_executable(path: &Path) -> bool {
 
 /// A user's own choices for new Instances, kept in the app's settings and
 /// never in (team-shared) Project Settings.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TerminalPreferences {
     pub shell: Shell,
+    /// False while `shell` is just the login shell, not a pick.
+    pub shell_chosen: bool,
     /// Copy the user's Shell Config into Docker Instances. Off by default:
     /// anything in those files (e.g. exported API keys) becomes readable
     /// inside the sandbox.
-    #[serde(default)]
     pub docker_shell_config: bool,
+}
+
+/// What a user changed; a missing field keeps what was there. A Shell is
+/// saved only when the user picks one.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PreferencesUpdate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<Shell>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub docker_shell_config: Option<bool>,
 }
 
 /// Key under which the preferences live in the app's settings.
@@ -127,11 +195,28 @@ pub const PREFERENCES_KEY: &str = "terminal";
 impl TerminalPreferences {
     /// The user's login shell when it is bash or zsh (so a bash user gets
     /// bash even with zsh installed), otherwise bash; own config off.
+    /// Read fresh each time, so it follows a `chsh` until the user picks.
     pub fn defaults() -> Self {
         Self {
             shell: default_shell(login_shell().as_deref()),
+            shell_chosen: false,
             docker_shell_config: false,
         }
+    }
+
+    /// The saved preferences after `update`, as stored in the app's settings.
+    pub fn merged_saved(app_config: &Value, update: PreferencesUpdate) -> Value {
+        let mut saved = app_config
+            .get(PREFERENCES_KEY)
+            .and_then(|v| serde_json::from_value::<PreferencesUpdate>(v.clone()).ok())
+            .unwrap_or_default();
+        if update.shell.is_some() {
+            saved.shell = update.shell;
+        }
+        if update.docker_shell_config.is_some() {
+            saved.docker_shell_config = update.docker_shell_config;
+        }
+        serde_json::to_value(saved).unwrap_or(Value::Null)
     }
 
     /// Reads the saved preferences from the app's settings, falling back to
@@ -146,6 +231,7 @@ impl TerminalPreferences {
             .and_then(|v| serde_json::from_value(v.clone()).ok())
         {
             prefs.shell = shell;
+            prefs.shell_chosen = true;
         }
         if let Some(on) = saved.get("docker_shell_config").and_then(Value::as_bool) {
             prefs.docker_shell_config = on;
@@ -193,15 +279,62 @@ mod tests {
         let saved = json!({ "terminal": { "shell": "bash", "docker_shell_config": true } });
         let prefs = TerminalPreferences::from_app_config(&saved);
         assert_eq!(prefs.shell, Shell::Bash);
+        assert!(prefs.shell_chosen);
         assert!(prefs.docker_shell_config);
 
         let odd = json!({ "terminal": { "shell": "fish" } });
         let prefs = TerminalPreferences::from_app_config(&odd);
         assert_eq!(prefs.shell, TerminalPreferences::defaults().shell);
+        assert!(!prefs.shell_chosen, "an unreadable shell is no pick");
         assert!(
             !prefs.docker_shell_config,
             "own config is off unless turned on"
         );
+    }
+
+    #[test]
+    fn only_a_pick_saves_the_shell() {
+        let only_config = PreferencesUpdate {
+            docker_shell_config: Some(true),
+            ..Default::default()
+        };
+        let saved = TerminalPreferences::merged_saved(&json!({}), only_config);
+        assert_eq!(saved, json!({ "docker_shell_config": true }));
+
+        let pick = PreferencesUpdate {
+            shell: Some(Shell::Zsh),
+            ..Default::default()
+        };
+        let app = json!({ "terminal": saved });
+        let saved = TerminalPreferences::merged_saved(&app, pick);
+        assert_eq!(
+            saved,
+            json!({ "shell": "zsh", "docker_shell_config": true })
+        );
+    }
+
+    #[test]
+    fn zsh_setup_follows_zshs_own_rule() {
+        let home = tempfile::tempdir().unwrap();
+        assert!(!has_zsh_setup(home.path(), None));
+        assert!(has_zsh_setup(home.path(), Some("/x/zsh".as_ref())));
+        std::fs::write(home.path().join(".zshenv"), "ZDOTDIR=~/.config/zsh\n").unwrap();
+        assert!(has_zsh_setup(home.path(), None));
+    }
+
+    #[test]
+    fn the_native_default_lives_outside_the_home_and_keeps_history_there() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = native_default_zdotdir(data.path()).unwrap();
+        assert!(dir.starts_with(data.path()));
+        let rc = std::fs::read_to_string(dir.join(".zshrc")).unwrap();
+        assert!(rc.contains("Using Handover's default zsh setup"));
+        assert!(rc.contains("unset ZDOTDIR"));
+        let setup = std::fs::read_to_string(dir.join("default.zsh")).unwrap();
+        assert!(setup.contains(r#"HISTFILE="$HOME/.zsh_history""#));
+        assert!(!setup.contains("atuin"), "atuin stays out of the defaults");
+        // Writing again changes nothing.
+        native_default_zdotdir(data.path()).unwrap();
     }
 
     #[test]

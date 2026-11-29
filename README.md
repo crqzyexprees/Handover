@@ -113,7 +113,7 @@ don't show up in `docker inspect`. Details: [`handover/docker/README.md`](handov
 ## Features
 
 - **Multi-terminal workspace** — native or Docker-backed PTY sessions per project
-- **bash or zsh** — pick your shell in the **+** menu (Terminal Preferences); native terminals use your own setup, Docker terminals ship zsh with autosuggestions, syntax highlighting, fzf, zoxide and Starship, or can copy in your own config
+- **bash or zsh** — new terminals use your login shell until you pick one in the **+** menu (Terminal Preferences); native terminals use your own setup, Docker terminals come set up with fzf, zoxide and Starship (plus autosuggestions and syntax highlighting for zsh), or can copy in your own config
 - **AI CLIs in Docker** — Claude Code, Codex, and Cursor CLI (`claude`, `codex`, `cursor-agent` / `agent`); rebuild `handover-base` to pick up host CLI updates
 - **AI handoffs** — summary file or git-commit transfer between terminals
 - **Handoff templates** — `generic`, `nextjs`, `rust-cli` (via `.handover/config.yml`)

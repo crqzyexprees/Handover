@@ -75,7 +75,8 @@ export async function startInstance(projectId, sandboxMode) {
 
 /**
  * The user's Terminal Preferences for new terminals:
- * `{ shell, docker_shell_config, native_shells }`.
+ * `{ shell, shell_chosen, docker_shell_config, native_shells }`. While
+ * `shell_chosen` is false, `shell` is their login shell.
  */
 export async function getTerminalPreferences() {
   return request(async () => {
@@ -84,13 +85,13 @@ export async function getTerminalPreferences() {
   })
 }
 
-/** Saves `{ shell, docker_shell_config }`; open terminals keep theirs. */
-export async function saveTerminalPreferences(prefs) {
+/**
+ * Saves what changed, `{ shell?, docker_shell_config? }`; leave `shell` out
+ * unless the user picked one. Open terminals keep theirs.
+ */
+export async function saveTerminalPreferences(changes) {
   return request(async () => {
-    const res = await client.put('/api/terminal-preferences', {
-      shell: prefs.shell,
-      docker_shell_config: prefs.docker_shell_config,
-    })
+    const res = await client.put('/api/terminal-preferences', changes)
     return res.data
   })
 }

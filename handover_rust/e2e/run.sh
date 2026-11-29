@@ -32,6 +32,10 @@ printf 'export HANDOVER_OWN_CONFIG=zshrc\n' >"$work/home/.zshrc"
 printf 'skip_global_compinit=1\n' >"$work/home/.zshenv"
 printf 'export HANDOVER_OWN_CONFIG=bashrc\n' >"$work/home/.bashrc"
 printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' >"$work/home/.bash_profile"
+# atuin: its settings belong to the Shell Config, its history never does.
+mkdir -p "$work/home/.config/atuin" "$work/home/.local/share/atuin"
+printf '# e2e\n' >"$work/home/.config/atuin/config.toml"
+printf 'secret history\n' >"$work/home/.local/share/atuin/history.db"
 HOME="$work/home" HANDOVER_STATE_PATH="$work/state.json" "$bin" --host 127.0.0.1 --port "$port" \
   >"$work/backend.log" 2>&1 &
 backend=$!

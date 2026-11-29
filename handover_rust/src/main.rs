@@ -289,6 +289,7 @@ async fn get_terminal_preferences(State(ctx): State<ServerCtx>) -> Json<Value> {
         .collect();
     Json(json!({
         "shell": prefs.shell,
+        "shell_chosen": prefs.shell_chosen,
         "docker_shell_config": prefs.docker_shell_config,
         "native_shells": native_shells,
     }))
@@ -296,9 +297,9 @@ async fn get_terminal_preferences(State(ctx): State<ServerCtx>) -> Json<Value> {
 
 async fn put_terminal_preferences(
     State(ctx): State<ServerCtx>,
-    Json(prefs): Json<shell::TerminalPreferences>,
+    Json(update): Json<shell::PreferencesUpdate>,
 ) -> Json<Value> {
-    ctx.projects.set_terminal_preferences(prefs).await;
+    ctx.projects.update_terminal_preferences(update).await;
     get_terminal_preferences(State(ctx)).await
 }
 
@@ -1060,6 +1061,18 @@ mod tests {
         assert_eq!(
             prefs["docker_shell_config"], false,
             "own config is off by default"
+        );
+        assert_eq!(prefs["shell_chosen"], false, "the login shell until a pick");
+        let (_, prefs) = h
+            .call(
+                "PUT",
+                "/api/terminal-preferences",
+                json!({ "docker_shell_config": false }),
+            )
+            .await;
+        assert_eq!(
+            prefs["shell_chosen"], false,
+            "saving other choices is no pick"
         );
         assert!(prefs["native_shells"]
             .as_array()

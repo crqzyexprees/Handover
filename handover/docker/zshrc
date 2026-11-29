@@ -1,8 +1,17 @@
-# Handover's default zsh setup for Docker terminals. Used when a terminal
-# doesn't bring the user's own Shell Config (Terminal Preferences); this
-# copy lives in the container only, so edits vanish with it.
+# Handover's Default Shell Setup for zsh: used by Docker terminals without
+# the user's own Shell Config, and by native zsh terminals when the user has
+# no zsh setup at all. Handover never writes it into the user's home.
 
-# History
+# Sources the first readable file of those given.
+_handover_source_first() {
+  local f
+  for f in "$@"; do
+    [ -r "$f" ] && { source "$f"; return 0; }
+  done
+  return 1
+}
+
+# History (kept in zsh's usual place, so it carries over to your own setup)
 HISTFILE="$HOME/.zsh_history"
 HISTSIZE=50000
 SAVEHIST=50000
@@ -12,7 +21,7 @@ setopt APPEND_HISTORY SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_REDU
 setopt AUTO_CD AUTO_PUSHD PUSHD_IGNORE_DUPS EXTENDED_GLOB INTERACTIVE_COMMENTS NO_BEEP
 
 # Completion (-u: the sandbox home is shared-writable by design)
-autoload -Uz compinit && compinit -u
+autoload -Uz compinit && compinit -u -d "${HANDOVER_ZCOMPDUMP:-$HOME/.zcompdump}"
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
 zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
@@ -30,9 +39,16 @@ bindkey '^[OB' down-line-or-beginning-search
 alias ls='ls --color=auto' ll='ls -alF' la='ls -A' grep='grep --color=auto'
 
 # fzf: Ctrl-R history, Ctrl-T files, Alt-C directories
-for f in /usr/share/doc/fzf/examples/key-bindings.zsh /usr/share/doc/fzf/examples/completion.zsh; do
-  [ -r "$f" ] && source "$f"
-done
+if command -v fzf >/dev/null 2>&1; then
+  if ! source <(fzf --zsh 2>/dev/null) 2>/dev/null || ! (( ${+widgets[fzf-history-widget]} )); then
+    _handover_source_first /usr/share/doc/fzf/examples/key-bindings.zsh \
+      /usr/share/fzf/shell/key-bindings.zsh /usr/share/fzf/key-bindings.zsh \
+      /opt/homebrew/opt/fzf/shell/key-bindings.zsh /usr/local/opt/fzf/shell/key-bindings.zsh
+    _handover_source_first /usr/share/doc/fzf/examples/completion.zsh \
+      /usr/share/fzf/shell/completion.zsh /usr/share/fzf/completion.zsh \
+      /opt/homebrew/opt/fzf/shell/completion.zsh /usr/local/opt/fzf/shell/completion.zsh
+  fi
+fi
 
 # zoxide: `z <part of a path>` jumps to a directory you've visited
 command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh)"
@@ -49,7 +65,12 @@ else
 fi
 
 # Plugins (syntax highlighting must load last)
-[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] &&
-  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] &&
-  source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+_handover_source_first /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+_handover_source_first /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  /usr/local/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+unfunction _handover_source_first

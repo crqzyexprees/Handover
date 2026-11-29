@@ -37,11 +37,25 @@ impl Default for Snapshot {
 }
 
 fn default_app_config() -> Value {
-    json!({
-        "clis_enabled": ["claude", "codex", "cursor"],
-        "auto_suspend_delay": 300,
-        "container_mem_limit": "2g",
-    })
+    json!({})
+}
+
+/// App settings older versions saved that nothing reads; dropped on load.
+/// (`container_mem_limit` looked like a global Memory Limit, which is
+/// per Project.)
+const RETIRED_APP_SETTINGS: &[&str] =
+    &["clis_enabled", "auto_suspend_delay", "container_mem_limit"];
+
+fn without_retired_settings(mut app_config: Value) -> Value {
+    match app_config.as_object_mut() {
+        Some(map) => {
+            for key in RETIRED_APP_SETTINGS {
+                map.remove(*key);
+            }
+            app_config
+        }
+        None => default_app_config(),
+    }
 }
 
 /// On disk, entries stay untyped so one malformed project can be skipped
@@ -86,7 +100,10 @@ pub async fn load(path: &Path) -> anyhow::Result<Snapshot> {
         projects: typed_entries(disk.projects, "project"),
         configs: typed_entries(disk.project_configs, "project config"),
         last_active: disk.project_last_active,
-        app_config: disk.app_config.unwrap_or_else(default_app_config),
+        app_config: disk
+            .app_config
+            .map(without_retired_settings)
+            .unwrap_or_else(default_app_config),
     })
 }
 
@@ -187,6 +204,22 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let snapshot = load(&dir.path().join("none.json")).await.unwrap();
         assert!(snapshot.projects.is_empty());
-        assert_eq!(snapshot.app_config["container_mem_limit"], "2g");
+        assert_eq!(snapshot.app_config, json!({}));
+    }
+
+    #[tokio::test]
+    async fn retired_app_settings_are_dropped_and_others_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.json");
+        let old = json!({ "app_config": {
+            "clis_enabled": ["claude"], "auto_suspend_delay": 300,
+            "container_mem_limit": "2g", "terminal": { "shell": "zsh" },
+        }});
+        fs::write(&path, old.to_string()).await.unwrap();
+        let snapshot = load(&path).await.unwrap();
+        assert_eq!(
+            snapshot.app_config,
+            json!({ "terminal": { "shell": "zsh" } })
+        );
     }
 }

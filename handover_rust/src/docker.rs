@@ -25,6 +25,36 @@ pub const NANO_CPUS: i64 = 1_000_000_000;
 
 pub const NSS_DIR_PREFIX: &str = "handover-nss-";
 
+/// Which backend process made a container or temp folder, so starting
+/// another backend cleans up only what a backend that is gone left behind.
+pub const OWNER_LABEL: &str = "handover.backend_pid";
+const OWNER_FILE: &str = "owner-pid";
+
+/// Whether `pid` is another Handover backend that is still running.
+fn other_backend_alive(pid: u32) -> bool {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    if pid == std::process::id() {
+        return false;
+    }
+    // Can't tell: leave its things alone.
+    let Ok(mut sys) = System::new() else {
+        return true;
+    };
+    let target = Pid::from_u32(pid);
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[target]),
+        true,
+        ProcessRefreshKind::nothing(),
+    );
+    sys.process(target)
+        .is_some_and(|p| p.name().to_string_lossy().starts_with("handover-back"))
+}
+
+/// Left behind by a backend that is gone (or by one too old to say).
+fn is_orphaned(owner: Option<u32>) -> bool {
+    !owner.is_some_and(other_backend_alive)
+}
+
 const FORWARDED_API_KEYS: &[&str] = &["ANTHROPIC_API_KEY", "OPENAI_API_KEY"];
 
 /// Where an instance's secret env file is mounted. API keys and custom env
@@ -90,7 +120,7 @@ fn copy_config_cmd() -> String {
 fi
 # Without the user's own Shell Config, start from the image's clean defaults.
 [ -e "$HOME/.zshrc" ] || cp /etc/handover/zshrc "$HOME/.zshrc" 2>/dev/null || true
-[ -e "$HOME/.bashrc" ] || cp /etc/skel/.bashrc "$HOME/.bashrc" 2>/dev/null || true
+[ -e "$HOME/.bashrc" ] || cp /etc/handover/bashrc "$HOME/.bashrc" 2>/dev/null || cp /etc/skel/.bashrc "$HOME/.bashrc" 2>/dev/null || true
 [ -e "$HOME/.profile" ] || [ -e "$HOME/.bash_profile" ] || cp /etc/skel/.profile "$HOME/.profile" 2>/dev/null || true
 # Claude native layout expects binaries under $HOME/.local (not only /usr/bin).
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share"
@@ -205,6 +235,7 @@ impl DockerRuntime {
 
         let mut labels = HashMap::new();
         labels.insert(INSTANCE_LABEL.to_string(), instance_id.to_string());
+        labels.insert(OWNER_LABEL.to_string(), std::process::id().to_string());
 
         let host_config = HostConfig {
             binds: Some(binds),
@@ -377,8 +408,15 @@ impl DockerRuntime {
             ))
             .await
             .unwrap_or_default();
-        let count = list.len();
-        for c in list {
+        let orphans: Vec<_> = list
+            .into_iter()
+            .filter(|c| {
+                let owner = c.labels.as_ref().and_then(|l| l.get(OWNER_LABEL));
+                is_orphaned(owner.and_then(|v| v.parse().ok()))
+            })
+            .collect();
+        let count = orphans.len();
+        for c in orphans {
             if let Some(id) = c.id {
                 let _ = self
                     .docker
@@ -407,6 +445,12 @@ impl DockerRuntime {
                 continue;
             };
             if !name.starts_with(NSS_DIR_PREFIX) || path == current || !path.is_dir() {
+                continue;
+            }
+            let owner = std::fs::read_to_string(path.join(OWNER_FILE))
+                .ok()
+                .and_then(|s| s.trim().parse().ok());
+            if !is_orphaned(owner) {
                 continue;
             }
             if std::fs::remove_dir_all(path).is_ok() {
@@ -494,6 +538,7 @@ fn build_nss_files() -> Result<TempDir> {
 
     std::fs::write(dir.path().join("passwd"), passwd)?;
     std::fs::write(dir.path().join("group"), group)?;
+    std::fs::write(dir.path().join(OWNER_FILE), std::process::id().to_string())?;
     Ok(dir)
 }
 
@@ -568,6 +613,16 @@ mod tests {
             parse_mem_bytes("1.5g"),
             (1.5 * 1024.0 * 1024.0 * 1024.0) as i64
         );
+    }
+
+    #[test]
+    fn only_what_a_gone_backend_left_is_orphaned() {
+        assert!(is_orphaned(None), "made by a version that didn't say");
+        assert!(
+            is_orphaned(Some(std::process::id())),
+            "this process isn't a backend"
+        );
+        assert!(is_orphaned(Some(u32::MAX - 1)), "no such process");
     }
 
     #[test]

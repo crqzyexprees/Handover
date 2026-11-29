@@ -145,6 +145,9 @@ impl Sandbox for NativeSandbox {
         let mut c = CommandBuilder::new(&shell);
         c.args(["-l", "-i"]);
         c.env("SHELL", &shell);
+        if let Some(zdotdir) = native_default_zdotdir(instance.shell) {
+            c.env("ZDOTDIR", zdotdir);
+        }
         if let Some(cwd) = cwd {
             c.cwd(cwd);
         }
@@ -158,6 +161,22 @@ impl Sandbox for NativeSandbox {
     fn health(&self) -> BoxFuture<'_, SandboxResult<()>> {
         async { Ok(()) }.boxed()
     }
+}
+
+/// For zsh with no setup of the user's own: the Default Shell Setup's
+/// folder, kept beside Handover's state (never in the user's home).
+fn native_default_zdotdir(shell: Shell) -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    if shell != Shell::Zsh
+        || crate::shell::has_zsh_setup(Path::new(&home), std::env::var_os("ZDOTDIR").as_deref())
+    {
+        return None;
+    }
+    let state = crate::state::default_path();
+    let data_dir = state.parent()?;
+    crate::shell::native_default_zdotdir(data_dir)
+        .inspect_err(|e| tracing::warn!("[shell] default zsh setup unavailable: {e}"))
+        .ok()
 }
 
 fn shell_not_installed(shell: Shell) -> SandboxError {

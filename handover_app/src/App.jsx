@@ -136,8 +136,9 @@ export default function App() {
 
   const handleChangeShell = useCallback(
     async (shell) => {
-      if (!terminalPrefs || terminalPrefs.shell === shell) return
-      const error = await saveTerminalPrefs({ ...terminalPrefs, shell })
+      if (!terminalPrefs) return
+      if (terminalPrefs.shell_chosen && terminalPrefs.shell === shell) return
+      const error = await saveTerminalPrefs({ shell })
       if (error) pushToast(error, 'error')
     },
     [pushToast, saveTerminalPrefs, terminalPrefs],

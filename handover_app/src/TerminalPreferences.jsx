@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SHELLS, shellAvailable } from './projectUtils.js'
+import { SHELLS, preferenceChanges, shellAvailable } from './projectUtils.js'
 
 /**
  * The user's own Terminal Preferences (kept in the app, never in a project's
@@ -14,7 +14,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
   const handleSave = async () => {
     setIsSaving(true)
     setErrorText('')
-    const error = await onSave({ shell, docker_shell_config: ownConfig })
+    const error = await onSave(preferenceChanges(prefs, shell, ownConfig))
     setIsSaving(false)
     if (error) setErrorText(error)
     else onClose()
@@ -22,8 +22,8 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
 
   const configFiles =
     shell === 'zsh'
-      ? '~/.zshrc, ~/.zprofile, ~/.zshenv, Oh My Zsh and other plugin folders, starship.toml'
-      : '~/.bashrc, ~/.bash_profile, ~/.profile, starship.toml'
+      ? '~/.zshrc, ~/.zprofile, ~/.zshenv, Oh My Zsh and other plugin folders, and Starship and atuin settings'
+      : '~/.bashrc, ~/.bash_profile, ~/.profile, and Starship and atuin settings'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
@@ -62,6 +62,9 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
                       onChange={() => setShell(s)}
                     />
                     <span>{s}</span>
+                    {!prefs.shell_chosen && s === prefs.shell ? (
+                      <span className="text-[11px] text-[#808080]">your login shell</span>
+                    ) : null}
                     {native ? null : (
                       <span className="text-[11px] text-[#d7ba7d]">
                         not installed on this computer; Docker terminals only
@@ -72,9 +75,10 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
               })}
             </div>
             <p className="mt-2 text-[11px] text-[#808080]">
-              Native terminals run your installed shell with your own setup. Docker terminals have
-              both shells; zsh there comes with completion, autosuggestions, syntax highlighting,
-              fzf and Starship.
+              Native terminals run your installed shell with your own setup (zsh without one gets
+              Handover&apos;s default setup, outside your home folder). Docker terminals have both
+              shells, set up with completion, fzf, zoxide and Starship, plus autosuggestions and
+              syntax highlighting for zsh.
             </p>
           </section>
 
@@ -93,7 +97,8 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
                 Use my shell config
                 <span className="block text-[11px] text-[#808080]">
                   Copies {configFiles} into each new Docker terminal (read-only, never into the
-                  project). Off: Docker terminals use Handover&apos;s clean default setup.
+                  project). Never your command history. Off: Docker terminals use Handover&apos;s
+                  default setup.
                 </span>
               </span>
             </label>
