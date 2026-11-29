@@ -7,6 +7,10 @@ ENV PATH="/home/sandbox/.local/bin:/usr/local/bin:/usr/bin:/bin"
 # /opt/claude is read-only for the sandbox user; update by rebuilding the image.
 ENV DISABLE_AUTOUPDATER=1
 
+# The slim base image drops /usr/share/doc, which is where fzf keeps its
+# shell key bindings (Ctrl-R, Ctrl-T, Alt-C); keep those.
+RUN printf 'path-include=/usr/share/doc/fzf/examples/*\n' > /etc/dpkg/dpkg.cfg.d/zz-handover-fzf
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         curl \
@@ -14,6 +18,15 @@ RUN apt-get update \
         ca-certificates \
         gnupg \
         zstd \
+        # Shells for Terminal Preferences: bash (in the base image) and zsh with its
+        # common extensions, so a user's own zsh setup works here too.
+        zsh \
+        zsh-autosuggestions \
+        zsh-syntax-highlighting \
+        fzf \
+        zoxide \
+        bash-completion \
+        less \
     # NodeSource Node.js 24 LTS (bundles npm) — used for Codex.
     && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
@@ -46,6 +59,14 @@ RUN curl https://cursor.com/install -fsS | bash \
     && ln -sfn "/opt/cursor-agent/versions/${LATEST}/cursor-agent" /usr/local/bin/agent \
     && chmod -R a+rX /opt/cursor-agent \
     && rm -rf /root/.local
+
+# Starship prompt (used by many shell setups, and the default zsh prompt).
+RUN curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b /usr/local/bin \
+    && starship --version
+
+# Default zsh setup for terminals without the user's own Shell Config;
+# copied into $HOME at container start.
+COPY zshrc /etc/handover/zshrc
 
 # Writable HOME for the sandbox process, which runs as the host's (non-root)
 # UID. Host auth/config dirs are mounted in here read-only at runtime, and the

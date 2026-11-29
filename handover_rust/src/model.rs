@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+pub use crate::shell::Shell;
+
 pub const DEFAULT_MEM_LIMIT: &str = "2g";
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,6 +97,12 @@ pub struct Instance {
     /// Unix seconds when it was opened; orders a project's terminals.
     #[serde(default)]
     pub opened_at: f64,
+    /// Fixed for the Instance's life, like its Sandbox Mode.
+    #[serde(default)]
+    pub shell: Shell,
+    /// A Docker Instance started with the user's own Shell Config.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_shell_config: bool,
 }
 
 impl Instance {
@@ -247,10 +255,12 @@ mod tests {
             mem_limit: None,
             custom_env_vars: BTreeMap::new(),
             opened_at: 1.5,
+            shell: Shell::Zsh,
+            own_shell_config: false,
         };
         assert_eq!(
             json!(native),
-            json!({ "id": "i", "project_id": "p", "sandbox_mode": "native", "container_id": null, "opened_at": 1.5 })
+            json!({ "id": "i", "project_id": "p", "sandbox_mode": "native", "container_id": null, "opened_at": 1.5, "shell": "zsh" })
         );
     }
 

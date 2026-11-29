@@ -12,6 +12,7 @@ mod process_stats;
 mod projects;
 mod pty;
 mod sandbox;
+mod shell;
 mod state;
 
 use std::collections::BTreeMap;
@@ -275,6 +276,30 @@ async fn docker_health(State(ctx): State<ServerCtx>) -> Json<Value> {
             "message": "Docker is not running or not installed."
         })),
     }
+}
+
+/// The user's Terminal Preferences, plus which shells are installed here
+/// (Docker Instances always have both).
+async fn get_terminal_preferences(State(ctx): State<ServerCtx>) -> Json<Value> {
+    let prefs = ctx.projects.terminal_preferences().await;
+    let native_shells: Vec<&str> = [shell::Shell::Bash, shell::Shell::Zsh]
+        .into_iter()
+        .filter(|s| s.find_on_host().is_some())
+        .map(shell::Shell::name)
+        .collect();
+    Json(json!({
+        "shell": prefs.shell,
+        "docker_shell_config": prefs.docker_shell_config,
+        "native_shells": native_shells,
+    }))
+}
+
+async fn put_terminal_preferences(
+    State(ctx): State<ServerCtx>,
+    Json(prefs): Json<shell::TerminalPreferences>,
+) -> Json<Value> {
+    ctx.projects.set_terminal_preferences(prefs).await;
+    get_terminal_preferences(State(ctx)).await
 }
 
 async fn get_config(State(ctx): State<ServerCtx>) -> Json<Value> {
@@ -739,6 +764,10 @@ fn app(ctx: ServerCtx, token: auth::AuthToken) -> Router {
         .route("/api/shutdown", post(shutdown))
         .route("/api/health/docker", get(docker_health))
         .route("/api/config", get(get_config).put(update_config))
+        .route(
+            "/api/terminal-preferences",
+            get(get_terminal_preferences).put(put_terminal_preferences),
+        )
         .route("/api/projects", get(list_projects).post(create_project))
         .route("/api/folders/settings", get(folder_settings))
         .route(
@@ -1015,6 +1044,59 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
         assert!(list[0].get("settings_error").is_none());
+    }
+
+    #[tokio::test]
+    async fn new_instances_follow_terminal_preferences() {
+        let h = harness(FakeSandbox {
+            container: Some("c1".into()),
+            ..Default::default()
+        })
+        .await;
+        let pid = h.create_project().await;
+        let (_, prefs) = h
+            .call("GET", "/api/terminal-preferences", Value::Null)
+            .await;
+        assert_eq!(
+            prefs["docker_shell_config"], false,
+            "own config is off by default"
+        );
+        assert!(prefs["native_shells"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("bash")));
+
+        let (status, prefs) = h
+            .call(
+                "PUT",
+                "/api/terminal-preferences",
+                json!({ "shell": "zsh", "docker_shell_config": true }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(prefs["shell"], "zsh");
+        let (_, inst) = h
+            .call("POST", "/api/instances/start", json!({ "project_id": pid }))
+            .await;
+        assert_eq!(inst["shell"], "zsh");
+        assert_eq!(inst["own_shell_config"], true);
+
+        h.call(
+            "PUT",
+            "/api/terminal-preferences",
+            json!({ "shell": "bash", "docker_shell_config": false }),
+        )
+        .await;
+        let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
+        assert_eq!(
+            list[0]["instances"][0]["shell"], "zsh",
+            "open terminals keep theirs"
+        );
+        let (_, inst) = h
+            .call("POST", "/api/instances/start", json!({ "project_id": pid }))
+            .await;
+        assert_eq!(inst["shell"], "bash");
+        assert!(inst.get("own_shell_config").is_none());
     }
 
     #[tokio::test]

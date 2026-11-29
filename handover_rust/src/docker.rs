@@ -15,7 +15,7 @@ use bollard::Docker;
 use futures::StreamExt;
 use tempfile::TempDir;
 
-use crate::model::ResourceStats;
+use crate::model::{ResourceStats, Shell};
 
 pub const INSTANCE_LABEL: &str = "handover.instance_id";
 pub const BASE_IMAGE: &str = "handover-base:latest";
@@ -88,6 +88,10 @@ fn copy_config_cmd() -> String {
   done
   chmod -R u+rwX "$HOME" 2>/dev/null || true
 fi
+# Without the user's own Shell Config, start from the image's clean defaults.
+[ -e "$HOME/.zshrc" ] || cp /etc/handover/zshrc "$HOME/.zshrc" 2>/dev/null || true
+[ -e "$HOME/.bashrc" ] || cp /etc/skel/.bashrc "$HOME/.bashrc" 2>/dev/null || true
+[ -e "$HOME/.profile" ] || [ -e "$HOME/.bash_profile" ] || cp /etc/skel/.profile "$HOME/.profile" 2>/dev/null || true
 # Claude native layout expects binaries under $HOME/.local (not only /usr/bin).
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share"
 if [ -d /opt/claude ]; then
@@ -137,6 +141,8 @@ impl DockerRuntime {
         instance_id: &str,
         mem_limit: &str,
         custom_env_vars: &BTreeMap<String, String>,
+        // `Some(shell)`: also copy in the user's Shell Config for `shell`.
+        own_shell_config: Option<Shell>,
     ) -> Result<String> {
         let uid = uzers::get_current_uid();
         let gid = uzers::get_current_gid();
@@ -172,7 +178,9 @@ impl DockerRuntime {
             format!("{}:{SANDBOX_ENV_FILE}:ro,z", env_file.display()),
         ];
 
-        for (host, rel) in CONFIG_MOUNTS {
+        let shell_dirs = own_shell_config.map(Shell::config_dirs).unwrap_or(&[]);
+        let shell_files = own_shell_config.map(Shell::config_files).unwrap_or(&[]);
+        for (host, rel) in CONFIG_MOUNTS.iter().chain(shell_dirs) {
             let expanded = expand_home(host);
             if expanded.is_dir() {
                 binds.push(format!(
@@ -183,7 +191,7 @@ impl DockerRuntime {
                 ));
             }
         }
-        for (host, rel) in CONFIG_FILE_MOUNTS {
+        for (host, rel) in CONFIG_FILE_MOUNTS.iter().chain(shell_files) {
             let expanded = expand_home(host);
             if expanded.is_file() {
                 binds.push(format!(

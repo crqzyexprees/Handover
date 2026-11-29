@@ -73,6 +73,28 @@ export async function startInstance(projectId, sandboxMode) {
   })
 }
 
+/**
+ * The user's Terminal Preferences for new terminals:
+ * `{ shell, docker_shell_config, native_shells }`.
+ */
+export async function getTerminalPreferences() {
+  return request(async () => {
+    const res = await client.get('/api/terminal-preferences')
+    return res.data
+  })
+}
+
+/** Saves `{ shell, docker_shell_config }`; open terminals keep theirs. */
+export async function saveTerminalPreferences(prefs) {
+  return request(async () => {
+    const res = await client.put('/api/terminal-preferences', {
+      shell: prefs.shell,
+      docker_shell_config: prefs.docker_shell_config,
+    })
+    return res.data
+  })
+}
+
 /** Project Settings a folder already carries: `{ has_settings, sandbox_mode }`. */
 export async function getFolderSettings(path) {
   return request(async () => {

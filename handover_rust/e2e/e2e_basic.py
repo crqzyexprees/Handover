@@ -33,7 +33,58 @@ def alive(pid):
     try: os.kill(pid, 0); return True
     except ProcessLookupError: return False
 
+def prefs(shell, own=False):
+    return http("PUT", "/api/terminal-preferences", {"shell": shell, "docker_shell_config": own})
+
+# Prints which shell runs and which config it loaded, e.g. "SH=zsh CFG=zshrc".
+WHO = 'echo "SH=${ZSH_VERSION:+zsh}${BASH_VERSION:+bash} CFG=${HANDOVER_OWN_CONFIG:-none} DEF=$(grep -c Handover ~/.zshrc 2>/dev/null) E""ND"\r'
+
+async def who(iid, timeout=10):
+    async with websockets.connect(ws_url(iid)) as ws:
+        await ws.send(WHO)
+        out = await read_until(ws, "END", timeout)
+    m = re.search(r"SH=(\w*) CFG=(\w+) DEF=(\d*) END", out)
+    return m.groups() if m else (None, None, None)
+
+async def native_shells(r):
+    d = os.path.join(ROOT, "shellproj"); os.makedirs(d, exist_ok=True)
+    _, p = http("POST", "/api/projects", {"path": d, "sandbox_mode": "native"})
+    _, pr = http("GET", "/api/terminal-preferences")
+    r["own shell config is off by default"] = pr.get("docker_shell_config") is False
+    for shell in ("bash", "zsh"):
+        prefs(shell)
+        st, inst = http("POST", "/api/instances/start", {"project_id": p["id"]})
+        if shell not in pr["native_shells"]:
+            r[f"native {shell} missing gives a plain error"] = st == 503 and "isn't installed" in inst.get("detail", "")
+            continue
+        sh, cfg, _ = await who(inst["id"])
+        r[f"native {shell} runs with the user's config"] = inst.get("shell") == shell and sh == shell and cfg == shell + "rc"
+        http("DELETE", f"/api/instances/{inst['id']}")
+    http("POST", f"/api/projects/{p['id']}/unload")
+    prefs("bash")
+
+async def docker_shells(r):
+    d = os.path.join(ROOT, "dshellproj"); os.makedirs(d, exist_ok=True)
+    _, p = http("POST", "/api/projects", {"path": d, "sandbox_mode": "docker"})
+    cases = [("zsh", False, ("zsh", "none", "1")), ("zsh", True, ("zsh", "zshrc", "0")),
+             ("bash", False, ("bash", "none", "1")), ("bash", True, ("bash", "bashrc", "1"))]
+    for shell, own, want in cases:
+        prefs(shell, own)
+        st, inst = http("POST", "/api/instances/start", {"project_id": p["id"]})
+        got = await who(inst["id"], 20) if st == 200 else None
+        label = "own config" if own else "default setup"
+        r[f"docker {shell} with {label}"] = got == want
+        if shell == "zsh" and not own:
+            async with websockets.connect(ws_url(inst["id"])) as ws:
+                await ws.send('echo "T=$(command -v fzf starship | wc -l)$(print -l $plugins >/dev/null; echo ${+functions[_zsh_autosuggest_start]}${+ZSH_HIGHLIGHT_VERSION})" TOOLS_E""ND\r')
+                out = await read_until(ws, "TOOLS_END", 10)
+            r["docker zsh has fzf, starship, autosuggestions, highlighting"] = "T=211" in out
+        http("DELETE", f"/api/instances/{inst['id']}")
+    http("POST", f"/api/projects/{p['id']}/unload")
+    prefs("bash")
+
 async def native(r):
+    prefs("bash")
     d = os.path.join(ROOT, "proj"); os.makedirs(d, exist_ok=True)
     subprocess.run(["git", "init", "-q", d], check=True)
     _, p = http("POST", "/api/projects", {"path": d, "sandbox_mode": "native"}); pid_ = p["id"]
@@ -120,9 +171,11 @@ async def docker(r):
 async def main():
     r = {}
     await native(r)
+    await native_shells(r)
     existing_settings(r)
     if not os.environ.get("HANDOVER_E2E_NATIVE_ONLY"):
         await docker(r)
+        await docker_shells(r)
     for k, v in r.items(): print(("PASS " if v else "FAIL ") + k)
     sys.exit(0 if all(r.values()) else 1)
 asyncio.run(main())

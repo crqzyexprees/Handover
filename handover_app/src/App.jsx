@@ -13,6 +13,7 @@ import HandoffHistoryPanel from './HandoffHistoryPanel.jsx'
 import BroadcastModal from './BroadcastModal.jsx'
 import ResourceDashboardPanel from './ResourceDashboardPanel.jsx'
 import ProjectSettings from './ProjectSettings.jsx'
+import TerminalPreferences from './TerminalPreferences.jsx'
 import Sidebar from './Sidebar.jsx'
 import TabBar from './TabBar.jsx'
 import TerminalView from './TerminalView.jsx'
@@ -65,6 +66,8 @@ export default function App() {
   const [settingsProjectId, setSettingsProjectId] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [ptyConnections, setPtyConnections] = useState({})
+  const [terminalPrefs, setTerminalPrefs] = useState(null)
+  const [terminalPrefsOpen, setTerminalPrefsOpen] = useState(false)
   const restoreToastShownRef = useRef(false)
 
   const pushToast = useCallback((message, variant = 'error', durationMs = 5000) => {
@@ -112,6 +115,33 @@ export default function App() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [refreshProjects])
+
+  useEffect(() => {
+    let ignore = false
+    void api.getTerminalPreferences().then(({ data }) => {
+      if (!ignore && data) setTerminalPrefs(data)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  /** Saves Terminal Preferences; returns an error message, or null. */
+  const saveTerminalPrefs = useCallback(async (next) => {
+    const { data, error } = await api.saveTerminalPreferences(next)
+    if (error) return `Could not save Terminal Preferences: ${formatApiError(error)}`
+    setTerminalPrefs(data)
+    return null
+  }, [])
+
+  const handleChangeShell = useCallback(
+    async (shell) => {
+      if (!terminalPrefs || terminalPrefs.shell === shell) return
+      const error = await saveTerminalPrefs({ ...terminalPrefs, shell })
+      if (error) pushToast(error, 'error')
+    },
+    [pushToast, saveTerminalPrefs, terminalPrefs],
+  )
 
   const focusedProject = useMemo(
     () => findProject(store, focusedProjectId),
@@ -304,6 +334,9 @@ export default function App() {
           onOpenHandoffHistory={() => setHandoffHistoryOpen(true)}
           onOpenResources={() => setResourcesOpen(true)}
           onOpenBroadcast={() => setBroadcastOpen(true)}
+          terminalPrefs={terminalPrefs}
+          onChangeShell={handleChangeShell}
+          onOpenTerminalPreferences={() => setTerminalPrefsOpen(true)}
         />
             </div>
           </div>
@@ -370,6 +403,13 @@ export default function App() {
           initialConfig={settingsProject.config}
           fallbackName={getProjectDisplayName(settingsProject)}
           onSaveConfig={handleSaveProjectConfig}
+        />
+      ) : null}
+      {terminalPrefsOpen && terminalPrefs ? (
+        <TerminalPreferences
+          prefs={terminalPrefs}
+          onSave={saveTerminalPrefs}
+          onClose={() => setTerminalPrefsOpen(false)}
         />
       ) : null}
       <ToastStack toasts={toasts} />

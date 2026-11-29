@@ -16,7 +16,7 @@ use portable_pty::CommandBuilder;
 use tokio::sync::RwLock;
 
 use crate::docker::{DockerRuntime, SANDBOX_ENV_FILE};
-use crate::model::{Instance, ResourceStats, SandboxMode};
+use crate::model::{Instance, ResourceStats, SandboxMode, Shell};
 use crate::process_stats;
 
 #[derive(Debug)]
@@ -49,6 +49,9 @@ pub struct ProvisionRequest<'a> {
     pub project_path: &'a str,
     pub mem_limit: &'a str,
     pub custom_env_vars: &'a BTreeMap<String, String>,
+    pub shell: Shell,
+    /// Docker only: copy the user's Shell Config into the sandbox.
+    pub own_shell_config: bool,
 }
 
 pub trait Sandbox: Send + Sync {
@@ -84,11 +87,18 @@ pub trait Sandbox: Send + Sync {
 pub struct NativeSandbox;
 
 impl Sandbox for NativeSandbox {
+    /// Nothing to prepare, but the chosen shell must be installed here.
     fn provision<'a>(
         &'a self,
-        _req: ProvisionRequest<'a>,
+        req: ProvisionRequest<'a>,
     ) -> BoxFuture<'a, SandboxResult<Option<String>>> {
-        async { Ok(None) }.boxed()
+        async move {
+            match req.shell.find_on_host() {
+                Some(_) => Ok(None),
+                None => Err(shell_not_installed(req.shell)),
+            }
+        }
+        .boxed()
     }
 
     fn teardown<'a>(&'a self, _instance: &'a Instance) -> BoxFuture<'a, SandboxResult<()>> {
@@ -121,17 +131,20 @@ impl Sandbox for NativeSandbox {
         .boxed()
     }
 
-    /// The user's login shell, in the Project folder, with the Project's
-    /// custom env vars.
+    /// The Instance's Shell as a login shell (the user's own Shell Config),
+    /// in the Project folder, with the Project's custom env vars.
     fn shell_command(
         &self,
         instance: &Instance,
         cwd: Option<&Path>,
     ) -> SandboxResult<CommandBuilder> {
-        // Same flags the original Python pexpect backend used.
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".into());
+        let shell = instance
+            .shell
+            .find_on_host()
+            .ok_or_else(|| shell_not_installed(instance.shell))?;
         let mut c = CommandBuilder::new(&shell);
         c.args(["-l", "-i"]);
+        c.env("SHELL", &shell);
         if let Some(cwd) = cwd {
             c.cwd(cwd);
         }
@@ -145,6 +158,13 @@ impl Sandbox for NativeSandbox {
     fn health(&self) -> BoxFuture<'_, SandboxResult<()>> {
         async { Ok(()) }.boxed()
     }
+}
+
+fn shell_not_installed(shell: Shell) -> SandboxError {
+    SandboxError::Unavailable(format!(
+        "{name} isn't installed on this computer. Install {name}, or switch new terminals to the other shell.",
+        name = shell.name()
+    ))
 }
 
 // ── Docker ─────────────────────────────────────────────────────────────────
@@ -190,6 +210,7 @@ impl Sandbox for DockerSandbox {
                     req.instance_id,
                     req.mem_limit,
                     req.custom_env_vars,
+                    req.own_shell_config.then_some(req.shell),
                 )
                 .await?;
             Ok(Some(id))
@@ -259,9 +280,9 @@ impl Sandbox for DockerSandbox {
         })?;
         let mut c = CommandBuilder::new("docker");
         // Load the instance's secrets (see docker::SANDBOX_ENV_FILE), then
-        // become the interactive shell.
-        let start = format!(". {SANDBOX_ENV_FILE} 2>/dev/null; exec /bin/bash");
-        c.args(["exec", "-it", cid, "/bin/bash", "-c", &start]);
+        // become the Instance's shell.
+        let start = instance.shell.sandbox_start_script(SANDBOX_ENV_FILE);
+        c.args(["exec", "-it", cid, "/bin/sh", "-c", &start]);
         c.env("TERM", "xterm-256color");
         Ok(c)
     }
@@ -409,6 +430,8 @@ mod tests {
             mem_limit: None,
             custom_env_vars: BTreeMap::from([("K".into(), "v".into())]),
             opened_at: 0.0,
+            shell: Shell::Bash,
+            own_shell_config: false,
         }
     }
 
@@ -423,7 +446,7 @@ mod tests {
             .iter()
             .map(|a| a.to_string_lossy().into())
             .collect();
-        assert_eq!(&argv[..5], ["docker", "exec", "-it", "abc", "/bin/bash"]);
+        assert_eq!(&argv[..5], ["docker", "exec", "-it", "abc", "/bin/sh"]);
         assert!(argv[6].contains(SANDBOX_ENV_FILE));
     }
 

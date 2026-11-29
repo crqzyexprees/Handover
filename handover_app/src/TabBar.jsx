@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SHELLS, shellAvailable, terminalKindLabel } from './projectUtils.js'
 
 function ConnectionDot({ status }) {
   const color =
@@ -32,6 +33,9 @@ export default function TabBar({
   onOpenHandoffHistory,
   onOpenResources,
   onOpenBroadcast,
+  terminalPrefs,
+  onChangeShell,
+  onOpenTerminalPreferences,
 }) {
   const [showCreateMenu, setShowCreateMenu] = useState(false)
 
@@ -61,16 +65,16 @@ export default function TabBar({
               <button
                 type="button"
                 onClick={() => onFocusInstance(sid)}
-                className={`flex max-w-[160px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
+                className={`flex max-w-[200px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
                   selected
                     ? 'border-[#3794ff] text-[#cccccc]'
                     : 'border-transparent text-[#cccccc]'
                 }`}
               >
                 <ConnectionDot status={connStatus} />
-                <span className="truncate">{`Terminal ${index + 1} · ${
-                  instance.sandbox_mode === 'native' ? 'Native' : 'Docker'
-                }`}</span>
+                <span className="truncate">{`Terminal ${index + 1} · ${terminalKindLabel(
+                  instance,
+                )}`}</span>
               </button>
               <button
                 type="button"
@@ -154,6 +158,45 @@ export default function TabBar({
                 Native (Host)
               </button>
             </div>
+            {terminalPrefs ? (
+              <>
+                <div className="mt-3 mb-1 text-[11px] font-medium text-[#808080]">Shell:</div>
+                <div className="flex gap-1" role="radiogroup" aria-label="Shell for new terminals">
+                  {SHELLS.map((shell) => {
+                    const selected = terminalPrefs.shell === shell
+                    const native = shellAvailable(terminalPrefs, shell, 'native')
+                    return (
+                      <button
+                        key={shell}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        title={native ? undefined : `${shell} isn't installed here, so it works in Docker terminals only`}
+                        onClick={() => onChangeShell(shell)}
+                        className={`flex-1 rounded-sm border px-2 py-1 text-xs ${
+                          selected
+                            ? 'border-[#3794ff] bg-[#37373d] text-white'
+                            : 'border-[#333333] text-[#cccccc] hover:bg-[#2a2d2e]'
+                        }`}
+                      >
+                        {shell}
+                        {native ? '' : ' *'}
+                      </button>
+                    )
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateMenu(false)
+                    onOpenTerminalPreferences()
+                  }}
+                  className="mt-2 w-full text-left text-[11px] text-[#3794ff] hover:underline"
+                >
+                  Terminal Preferences…
+                </button>
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>

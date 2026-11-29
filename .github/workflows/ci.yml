@@ -49,6 +49,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Both shells, so the native zsh checks run too.
+      - run: sudo apt-get update && sudo apt-get install -y zsh
       # Real backend, real shells; the Docker checks need the sandbox image
       # and run locally (handover_rust/e2e/run.sh).
       - run: handover_rust/e2e/run.sh --native-only

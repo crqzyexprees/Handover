@@ -23,7 +23,13 @@ bin="$PWD/target/debug/handover-backend"
 work="$(mktemp -d)"
 export HANDOVER_TOKEN="e2e-$RANDOM$RANDOM"
 port=18765
-HANDOVER_STATE_PATH="$work/state.json" "$bin" --host 127.0.0.1 --port "$port" \
+# A home of its own: native shells and "use my shell config" read these
+# instead of your real dotfiles.
+mkdir -p "$work/home"
+printf 'export HANDOVER_OWN_CONFIG=zshrc\n' >"$work/home/.zshrc"
+printf 'export HANDOVER_OWN_CONFIG=bashrc\n' >"$work/home/.bashrc"
+printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' >"$work/home/.bash_profile"
+HOME="$work/home" HANDOVER_STATE_PATH="$work/state.json" "$bin" --host 127.0.0.1 --port "$port" \
   >"$work/backend.log" 2>&1 &
 backend=$!
 trap 'kill $backend 2>/dev/null; wait $backend 2>/dev/null; rm -rf "$work"' EXIT

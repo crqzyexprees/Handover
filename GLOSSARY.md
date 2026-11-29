@@ -32,6 +32,18 @@ _Avoid_: RAM limit, mem limit
 A Project's name, Default Sandbox Mode, Memory Limit, Handoff Method, Handoff Template and environment variables, kept in the project folder so everyone working on the Project shares them.
 _Avoid_: Project config, preferences
 
+**Shell**:
+The program an Instance's terminal runs: `bash` or `zsh`. Chosen from Terminal Preferences when the Instance opens and fixed for its life, like its Sandbox Mode.
+_Avoid_: terminal type, console
+
+**Terminal Preferences**:
+One user's own choices for new Instances, for every Project: their Shell, and whether `docker` Instances get their Shell Config. Kept in the app, never in Project Settings, because they are personal, not the team's.
+_Avoid_: app settings, global config
+
+**Shell Config**:
+A user's own setup for a Shell: rc and profile files, plugin folders such as Oh My Zsh, and the Starship prompt config. `native` Instances always use it; a `docker` Instance gets a read-only copy only when Terminal Preferences say so, and otherwise starts from the sandbox image's default setup.
+_Avoid_: dotfiles, shell profile
+
 **Handoff**:
 Passing a Project's in-progress work from one Instance's AI to another's, so the second can continue where the first stopped.
 _Avoid_: Handover (that is the product name), transfer

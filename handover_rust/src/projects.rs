@@ -31,6 +31,7 @@ use crate::model::{
 };
 use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
+use crate::shell::{TerminalPreferences, PREFERENCES_KEY};
 use crate::state::{self, monotonic_secs, Snapshot};
 
 #[derive(Debug)]
@@ -547,6 +548,9 @@ impl Projects {
         let project = self.project(project_id).await?;
         let config = self.effective_config(project_id).await?;
         let sandbox_mode = mode.unwrap_or(config.sandbox_mode);
+        let prefs = self.terminal_preferences().await;
+        // Native Instances always run with the user's own Shell Config.
+        let own_shell_config = sandbox_mode == SandboxMode::Docker && prefs.docker_shell_config;
         let id = Uuid::new_v4().to_string();
         let container_id = self
             .sandboxes
@@ -556,6 +560,8 @@ impl Projects {
                 project_path: &project.path,
                 mem_limit: &config.mem_limit,
                 custom_env_vars: &config.custom_env_vars,
+                shell: prefs.shell,
+                own_shell_config,
             })
             .await?;
         let instance = Instance {
@@ -567,6 +573,8 @@ impl Projects {
             container_id,
             custom_env_vars: config.custom_env_vars,
             opened_at: monotonic_secs(),
+            shell: prefs.shell,
+            own_shell_config,
         };
         let kept = {
             let mut inner = self.inner.write().await;
@@ -713,6 +721,18 @@ impl Projects {
 
     pub async fn app_config(&self) -> Value {
         self.inner.read().await.app_config.clone()
+    }
+
+    /// The user's Terminal Preferences for new Instances.
+    pub async fn terminal_preferences(&self) -> TerminalPreferences {
+        TerminalPreferences::from_app_config(&self.inner.read().await.app_config)
+    }
+
+    /// Saves new Terminal Preferences; open Instances keep theirs.
+    pub async fn set_terminal_preferences(&self, prefs: TerminalPreferences) {
+        let value = serde_json::to_value(prefs).unwrap_or(Value::Null);
+        self.update_app_config(BTreeMap::from([(PREFERENCES_KEY.to_string(), value)]))
+            .await;
     }
 
     pub async fn update_app_config(&self, patch: BTreeMap<String, Value>) {

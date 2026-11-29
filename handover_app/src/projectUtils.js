@@ -17,7 +17,20 @@ export function getProjectDisplayName(project) {
 }
 
 /** Sidebar label for a terminal row under a project. */
-export function getTerminalSidebarLabel(instance, index) {
+/** "Docker · zsh": where a terminal runs and which shell it runs. */
+export function terminalKindLabel(instance) {
   const mode = instance.sandbox_mode === 'native' ? 'Native' : 'Docker'
-  return `Terminal ${index + 1} (${mode})`
+  return instance.shell ? `${mode} · ${instance.shell}` : mode
+}
+
+export function getTerminalSidebarLabel(instance, index) {
+  return `Terminal ${index + 1} (${terminalKindLabel(instance)})`
+}
+
+export const SHELLS = ['bash', 'zsh']
+
+/** Whether `shell` can run in a `sandboxMode` terminal (Docker has both). */
+export function shellAvailable(prefs, shell, sandboxMode) {
+  if (sandboxMode === 'docker') return true
+  return prefs?.native_shells?.includes(shell) ?? true
 }

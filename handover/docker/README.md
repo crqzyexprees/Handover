@@ -8,6 +8,20 @@ Pre-installed CLIs (on `PATH` inside every sandbox):
 - `codex` — OpenAI Codex CLI (`@openai/codex`)
 - `cursor-agent` / `agent` — Cursor CLI
 
+Shells: `bash` and `zsh`, picked per terminal from **Terminal Preferences**
+(the **+** menu). zsh comes with completion, `zsh-autosuggestions`,
+`zsh-syntax-highlighting`, `fzf` key bindings (Ctrl-R / Ctrl-T / Alt-C),
+`zoxide` (`z`) and the Starship prompt, set up by [`zshrc`](zshrc). Turn on
+"Use my shell config" to get your own setup instead: `~/.zshrc`,
+`~/.zprofile`, `~/.zshenv`, `~/.zlogin`, `~/.p10k.zsh`, `~/.oh-my-zsh`,
+`~/.zsh`, `~/.zinit`, `~/.antidote`, `~/.config/zsh` for zsh, or `~/.bashrc`,
+`~/.bash_profile`, `~/.bash_aliases`, `~/.profile`, `~/.bash_it`,
+`~/.oh-my-bash` for bash, plus `~/.config/starship.toml`, are copied
+read-only into the container. It is off by default, because anything in those
+files (an exported API key, say) becomes readable inside the sandbox. A tool
+your setup starts must be in the image to work there; others print "command
+not found" and the shell carries on.
+
 **Secrets:** API keys and auth files are **not** baked into the image and must
 never be committed. At container start Handover may forward host env vars
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and copy host config dirs into the
