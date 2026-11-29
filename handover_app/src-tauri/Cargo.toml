@@ -1,6 +1,6 @@
 [package]
 name = "handover-desktop"
-version = "1.0.8"
+version = "1.0.9"
 description = "Handover desktop shell"
 authors = ["Handover"]
 edition = "2021"

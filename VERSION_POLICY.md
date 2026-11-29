@@ -7,9 +7,9 @@ Do **not** change version numbers in any file unless the project owner
 
 - Do **not** bump versions as part of routine fixes, Docker CLI updates, docs, or AppImage rebuilds.
 - Do **not** create a new GitHub release tag unless asked.
-- Rebuilding and re-uploading the **same** version’s AppImage (e.g. clobber `v1.0.8`) is fine when fixing bugs at the current version.
+- Rebuilding and re-uploading the **same** version’s AppImage (e.g. clobber `v1.0.9`) is fine when fixing bugs at the current version.
 
-Current version (leave as-is): **v1.0.8**
+Current version (leave as-is): **v1.0.9**
 
 Files that carry the version (edit only when instructed):
 
