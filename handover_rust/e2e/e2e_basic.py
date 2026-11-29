@@ -44,6 +44,7 @@ async def who(iid, timeout=10):
         await ws.send(WHO)
         out = await read_until(ws, "END", timeout)
     m = re.search(r"SH=(\w*) CFG=(\w+) DEF=(\d*) END", out)
+    if not m: print("  shell printed:", repr(out[-600:]), file=sys.stderr)
     return m.groups() if m else (None, None, None)
 
 async def native_shells(r):

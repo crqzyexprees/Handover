@@ -23,6 +23,15 @@ impl Shell {
         }
     }
 
+    /// The Shell a program path names (`/usr/bin/zsh` is zsh), if either.
+    pub fn from_program(path: &Path) -> Option<Self> {
+        match path.file_name()?.to_str()? {
+            "bash" => Some(Self::Bash),
+            "zsh" => Some(Self::Zsh),
+            _ => None,
+        }
+    }
+
     /// The shell's executable on this computer, if installed. Also looks in
     /// the usual system folders: a desktop launch can have a minimal PATH.
     pub fn find_on_host(self) -> Option<PathBuf> {
@@ -116,14 +125,11 @@ pub struct TerminalPreferences {
 pub const PREFERENCES_KEY: &str = "terminal";
 
 impl TerminalPreferences {
-    /// zsh when it is installed here, otherwise bash; own config off.
+    /// The user's login shell when it is bash or zsh (so a bash user gets
+    /// bash even with zsh installed), otherwise bash; own config off.
     pub fn defaults() -> Self {
         Self {
-            shell: if Shell::Zsh.find_on_host().is_some() {
-                Shell::Zsh
-            } else {
-                Shell::Bash
-            },
+            shell: default_shell(login_shell().as_deref()),
             docker_shell_config: false,
         }
     }
@@ -146,6 +152,22 @@ impl TerminalPreferences {
         }
         prefs
     }
+}
+
+/// The login shell from the user database (desktop launches don't always
+/// pass `$SHELL`), falling back to `$SHELL`.
+fn login_shell() -> Option<PathBuf> {
+    use uzers::os::unix::UserExt;
+    uzers::get_user_by_uid(uzers::get_current_uid())
+        .map(|u| u.shell().to_path_buf())
+        .or_else(|| std::env::var_os("SHELL").map(PathBuf::from))
+}
+
+fn default_shell(login: Option<&Path>) -> Shell {
+    login
+        .and_then(Shell::from_program)
+        .filter(|s| s.find_on_host().is_some())
+        .unwrap_or(Shell::Bash)
 }
 
 #[cfg(test)]
@@ -180,6 +202,16 @@ mod tests {
             !prefs.docker_shell_config,
             "own config is off unless turned on"
         );
+    }
+
+    #[test]
+    fn the_default_is_the_login_shell_else_bash() {
+        assert_eq!(default_shell(Some(Path::new("/bin/bash"))), Shell::Bash);
+        assert_eq!(default_shell(Some(Path::new("/usr/bin/fish"))), Shell::Bash);
+        assert_eq!(default_shell(None), Shell::Bash);
+        if Shell::Zsh.find_on_host().is_some() {
+            assert_eq!(default_shell(Some(Path::new("/usr/bin/zsh"))), Shell::Zsh);
+        }
     }
 
     #[test]

@@ -27,6 +27,9 @@ port=18765
 # instead of your real dotfiles.
 mkdir -p "$work/home"
 printf 'export HANDOVER_OWN_CONFIG=zshrc\n' >"$work/home/.zshrc"
+# Skip the system-wide compinit, which can stop to ask about "insecure
+# directories" on shared machines such as CI runners.
+printf 'skip_global_compinit=1\n' >"$work/home/.zshenv"
 printf 'export HANDOVER_OWN_CONFIG=bashrc\n' >"$work/home/.bashrc"
 printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' >"$work/home/.bash_profile"
 HOME="$work/home" HANDOVER_STATE_PATH="$work/state.json" "$bin" --host 127.0.0.1 --port "$port" \
