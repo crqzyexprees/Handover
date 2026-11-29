@@ -1,6 +1,6 @@
 # Status
 
-Where Handover stands, so work can pick up later. Last updated 2026-11-29 (version 1.0.9).
+Where Handover stands, so work can pick up later. Last updated 2026-11-29 (version 1.0.9, plus Themes, 120 fps and the AppImage logo fix, not yet released).
 
 ## Left to do
 
@@ -24,16 +24,20 @@ Where Handover stands, so work can pick up later. Last updated 2026-11-29 (versi
    - a bash terminal keeps a single prompt while you drag the window or toggle the sidebar;
    - hiding or showing the sidebar, and maximizing, no longer freeze the window.
 
+4. **Fix the hand-made launcher entry on your laptop.** `~/.local/share/applications/com.crqzyexprees.handover.desktop` (made by hand on Oct 4) says `StartupWMClass=com.crqzyexprees.handover`, but the window's app id is `handover-desktop`. Delete it and let the AppImage write its own entry, or change that line to `StartupWMClass=handover-desktop`.
+
+5. **Check the taskbar logo on another laptop** after rebuilding (`npm run build:tauri`). The first launch may still show a generic icon while the desktop notices the new entry; the second should show the logo.
+
 ### Not fixed yet
 
-4. **Black and gray bands in the terminal area (desktop app only).** A screenshot showed patches of the window that weren't redrawn. In WebKitGTK the terminal always filled its area correctly, so this looks like a WebKitGTK repaint problem, likely tied to fractional scaling (1.6) on KDE Wayland with the AMD GPU. Not reproduced. Next step: if it happens again, start the app with
+6. **Black and gray bands in the terminal area (desktop app only).** A screenshot showed patches of the window that weren't redrawn. In WebKitGTK the terminal always filled its area correctly, so this looks like a WebKitGTK repaint problem, likely tied to fractional scaling (1.6) on KDE Wayland with the AMD GPU. Not reproduced. Next step: if it happens again, start the app with
    `WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/Applications/Handover.AppImage`.
    If the bands go away, make the app set that variable itself on Linux.
 
 ### Small, optional
 
-5. The Terminal Preferences window jumps up a little when the "Use my shell config" warning appears.
-6. Project Settings has only a Close button, while Terminal Preferences has Close and Cancel.
+7. The Terminal Preferences window jumps up a little when the "Use my shell config" warning appears.
+8. Project Settings has only a Close button, while Terminal Preferences has Close and Cancel.
 
 ### Known limits (by design, for now)
 
@@ -42,6 +46,12 @@ Where Handover stands, so work can pick up later. Last updated 2026-11-29 (versi
 - Windows isn't supported (the backend is Unix-only). macOS isn't tested.
 
 ## Done
+
+### 2026-11-29 (later)
+
+- **Themes.** **+** menu → **Theme…** picks one; it applies at once to the window and every open terminal and is saved in the app's settings (`/api/appearance`). Built in: Dark (default, the app's old grays), Black (kitty's colors, pitch black), OLED (black everywhere, sidebar too), Light, and Catppuccin, Dracula, Everforest, GitHub Dark, Gruvbox, Kanagawa, Monokai, Nord, One Dark, Rosé Pine, Solarized and Tokyo Night, from iTerm2-Color-Schemes. Any theme file for kitty, Ghostty, Alacritty, WezTerm, foot, Windows Terminal, iTerm2 or Xresources imports from a file or the clipboard. The whole UI now uses theme colors (`bg-ui-panel`, `text-ui-muted`…, defined in `index.css`) instead of hardcoded hex. The terminal was navy (`#0f1117`) before; it now matches the window.
+- **The window draws at 120 fps on a 120 Hz screen (was 60).** WebKitGTK paces pages near 60 fps by default ("Prefer Page Rendering Updates near 60fps"); the desktop app turns that off when its window opens and reloads the page once, since WebKit reads it at load (`src-tauri/src/refresh_rate.rs`). Measured in the desktop app with a real shell echoing keys: 60 → 120 fps idle and while typing, worst frame 10–17 ms. It follows the screen: the same laptop switched to 60 Hz ran at 60 fps; faster screens get their full rate, uncapped (chosen: WebKit can only skip whole frames, so a 144 Hz screen could be held to 72, not 120). Older WebKitGTK (before 2.42) keeps 60 fps. `HANDOVER_LIMIT_60FPS=1` keeps the old pacing, e.g. to save battery.
+- **The AppImage registers its logo with the desktop** (`src-tauri/src/desktop_entry.rs`). On first run it writes a launcher entry and icons to `~/.local/share` pointing at the AppImage, and updates them if the AppImage moves. Before, only computers with a hand-made entry showed the logo, because the window's app id `handover-desktop` matched nothing. The deb/rpm entry had the wrong icon name too.
 
 ### 2026-11-29
 

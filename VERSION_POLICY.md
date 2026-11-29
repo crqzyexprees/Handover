@@ -9,7 +9,7 @@ Do **not** change version numbers in any file unless the project owner
 - Do **not** create a new GitHub release tag unless asked.
 - Rebuilding and re-uploading the **same** version’s AppImage (e.g. clobber `v1.0.9`) is fine when fixing bugs at the current version.
 
-Current version (leave as-is): **v1.0.9**
+Current version (leave as-is): **v1.0.10**
 
 Files that carry the version (edit only when instructed):
 
