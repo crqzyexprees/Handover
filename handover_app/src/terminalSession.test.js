@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  RESIZE_SETTLE_MS,
   TerminalSession,
   disposeAllTerminalSessions,
   getTerminalSession,
@@ -34,6 +35,12 @@ class FakeTerminal {
   /** Simulates the user typing (xterm emits onData). */
   type(data) {
     for (const cb of this.#dataListeners) cb(data)
+  }
+  /** Simulates a fit that changed the size (xterm emits onResize). */
+  resize(cols, rows) {
+    this.cols = cols
+    this.rows = rows
+    for (const cb of this.#resizeListeners) cb({ cols, rows })
   }
   /** Real xterm.paste emits through onData too. */
   paste(text) {
@@ -302,5 +309,74 @@ describe('TerminalSession resume protocol', () => {
     expect(timers).toHaveLength(1)
     session.dispose()
     expect(timers).toHaveLength(0)
+  })
+})
+
+describe('TerminalSession resize', () => {
+  const resizes = (ws) =>
+    ws.sent
+      .filter((d) => d.includes('"resize"'))
+      .map((d) => JSON.parse(d.slice(d.indexOf('{'))))
+      .map(({ cols, rows }) => `${cols}x${rows}`)
+
+  it('tells a newly connected shell its size at once', () => {
+    const { deps } = makeDeps()
+    new TerminalSession({ instanceId: 'a', container, deps })
+    lastWs().open()
+    expect(resizes(lastWs())).toEqual(['80x24'])
+  })
+
+  it('tells the shell only the size a burst of resizes settles on', () => {
+    const { deps, terms, timers, flushTimers } = makeDeps()
+    new TerminalSession({ instanceId: 'a', container, deps })
+    lastWs().open()
+    for (const cols of [90, 70, 40, 20, 60, 100]) terms[0].resize(cols, 30)
+    expect(resizes(lastWs())).toEqual(['80x24'])
+    expect(timers.map((t) => t.ms)).toEqual([RESIZE_SETTLE_MS])
+    flushTimers()
+    expect(resizes(lastWs())).toEqual(['80x24', '100x30'])
+  })
+
+  it('skips a burst that ends where it started', () => {
+    const { deps, terms, flushTimers } = makeDeps()
+    new TerminalSession({ instanceId: 'a', container, deps })
+    lastWs().open()
+    terms[0].resize(60, 24)
+    terms[0].resize(80, 24)
+    flushTimers()
+    expect(resizes(lastWs())).toEqual(['80x24'])
+  })
+
+  it('a reconnected shell is told its size again', () => {
+    const { deps } = makeDeps()
+    const session = new TerminalSession({ instanceId: 'a', container, deps })
+    lastWs().open()
+    session.reconnect()
+    lastWs().open()
+    expect(resizes(lastWs())).toEqual(['80x24'])
+  })
+
+  it('does not shrink while its box has no size', () => {
+    const { deps } = makeDeps()
+    let fits = 0
+    const createTerminal = deps.createTerminal
+    deps.createTerminal = () => ({ ...createTerminal(), fit: () => fits++ })
+    const box = { replaceChildren() {}, clientWidth: 0, clientHeight: 0 }
+    const session = new TerminalSession({ instanceId: 'a', container: box, deps })
+    session.fit()
+    expect(fits).toBe(0)
+    box.clientWidth = 800
+    box.clientHeight = 600
+    session.fit()
+    expect(fits).toBe(1)
+  })
+
+  it('dispose cancels a pending resize', () => {
+    const { deps, terms, timers } = makeDeps()
+    const session = new TerminalSession({ instanceId: 'a', container, deps })
+    lastWs().open()
+    terms[0].resize(100, 30)
+    session.dispose()
+    expect(timers).toEqual([])
   })
 })

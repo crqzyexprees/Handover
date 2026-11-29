@@ -16,6 +16,13 @@ const CONTROL_PREFIX = '__handover_control__:'
 const REGISTRY_KEY = '__handover_terminal_sessions__'
 const MAX_AUTO_RECONNECTS = 5
 const RECONNECT_BASE_MS = 500
+/**
+ * How long the terminal's size must hold before the shell is told. A window
+ * drag or the sidebar's animation resizes many times a second; shells redraw
+ * their prompt on each size they're told, and when those redraws land after
+ * xterm has already moved on, copies of the prompt pile up on screen.
+ */
+export const RESIZE_SETTLE_MS = 100
 
 export const TERMINAL_OPTIONS = {
   cursorBlink: true,
@@ -89,6 +96,11 @@ export class TerminalSession {
   #endReason = null
   #retries = 0
   #retryTimer = null
+  #container
+  /** Pending "tell the shell the new size" timer; see RESIZE_SETTLE_MS. */
+  #resizeTimer = null
+  /** Size the shell was last told on the current socket ("colsxrows"). */
+  #sentSize = null
 
   /**
    * @param {object} opts
@@ -107,6 +119,7 @@ export class TerminalSession {
     registry().get(this.#instanceId)?.dispose()
     registry().set(this.#instanceId, this)
 
+    this.#container = container
     const { term, fit } = this.#deps.createTerminal()
     this.#term = term
     this.#fit = fit
@@ -115,7 +128,7 @@ export class TerminalSession {
 
     this.#disposables.push(
       term.onData((data) => this.#send(data)),
-      term.onResize(() => this.#sendResize()),
+      term.onResize(() => this.#scheduleResize()),
     )
 
     if (this.#deps.ResizeObserver) {
@@ -171,6 +184,10 @@ export class TerminalSession {
 
   fit() {
     if (this.#disposed) return
+    // A box with no size (window minimized, layout settling) would make the
+    // fit shrink the terminal to 2 columns by 1 row; keep the last size.
+    const box = this.#container
+    if (box && (box.clientWidth === 0 || box.clientHeight === 0)) return
     try {
       this.#fit()
     } catch {
@@ -193,6 +210,7 @@ export class TerminalSession {
     if (this.#disposed) return
     this.#disposed = true
     this.#cancelRetry()
+    this.#cancelResize()
     this.#closeSocket()
     for (const d of this.#disposables) d.dispose()
     this.#disposables = []
@@ -219,10 +237,30 @@ export class TerminalSession {
     ws.send(data)
   }
 
+  #scheduleResize() {
+    this.#cancelResize()
+    this.#resizeTimer = (this.#deps.setTimeout ?? setTimeout)(() => {
+      this.#resizeTimer = null
+      this.#sendResize()
+    }, RESIZE_SETTLE_MS)
+  }
+
+  #cancelResize() {
+    if (this.#resizeTimer === null) return
+    ;(this.#deps.clearTimeout ?? clearTimeout)(this.#resizeTimer)
+    this.#resizeTimer = null
+  }
+
   #sendResize() {
+    if (this.#disposed) return
     const { cols, rows } = this.#term
     if (!cols || !rows) return
-    this.#send(`${CONTROL_PREFIX}${JSON.stringify({ type: 'resize', cols, rows })}`)
+    const size = `${cols}x${rows}`
+    if (size === this.#sentSize) return
+    const ws = this.#ws
+    if (!ws || ws.readyState !== this.#deps.WebSocket.OPEN) return
+    this.#sentSize = size
+    ws.send(`${CONTROL_PREFIX}${JSON.stringify({ type: 'resize', cols, rows })}`)
   }
 
   #closeSocket() {
@@ -310,6 +348,9 @@ export class TerminalSession {
       if (!current()) return
       this.#setStatus('connected')
       this.fit()
+      // A new socket may be a new shell: tell it the size now.
+      this.#cancelResize()
+      this.#sentSize = null
       this.#sendResize()
     }
     ws.onmessage = (event) => {
