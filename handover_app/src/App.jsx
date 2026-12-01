@@ -15,6 +15,8 @@ import ResourceDashboardPanel from './ResourceDashboardPanel.jsx'
 import ProjectSettings from './ProjectSettings.jsx'
 import TerminalPreferences from './TerminalPreferences.jsx'
 import ThemePicker from './ThemePicker.jsx'
+import UpdateBanner from './UpdateBanner.jsx'
+import * as updates from './updates.js'
 import { EMPTY_APPEARANCE, applyTheme, currentTheme } from './themes/theme.js'
 import Sidebar from './Sidebar.jsx'
 import TabBar from './TabBar.jsx'
@@ -73,6 +75,14 @@ export default function App() {
   /** Theme choice and imported Themes; null until loaded (the cached Theme shows meanwhile). */
   const [appearance, setAppearance] = useState(null)
   const [themePickerOpen, setThemePickerOpen] = useState(false)
+  /** In-app updates: only an AppImage in a writable folder offers them. */
+  const [canUpdate, setCanUpdate] = useState(false)
+  const [update, setUpdate] = useState(null)
+  const [updateStatus, setUpdateStatus] = useState('idle')
+  const [updateProgress, setUpdateProgress] = useState(null)
+  const [updateError, setUpdateError] = useState('')
+  /** Version the user put off with "Later" (until the next start or a manual check). */
+  const [updateLater, setUpdateLater] = useState(null)
   const restoreToastShownRef = useRef(false)
 
   const pushToast = useCallback((message, variant = 'error', durationMs = 5000) => {
@@ -162,6 +172,57 @@ export default function App() {
     },
     [appearance],
   )
+
+  useEffect(() => {
+    let ignore = false
+    void updates.canSelfUpdate().then((ok) => {
+      if (!ignore) setCanUpdate(ok)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  /** Looks for a newer release; only a manual check reports "none" or errors. */
+  const checkForUpdate = useCallback(
+    async (manual) => {
+      try {
+        const found = await updates.findUpdate()
+        if (found) {
+          setUpdate(found)
+          if (manual) setUpdateLater(null)
+        } else if (manual) {
+          pushToast('Handover is up to date.', 'info')
+        }
+      } catch (error) {
+        if (manual) pushToast(`Could not check for updates: ${updates.updateErrorText(error)}`, 'error')
+      }
+    },
+    [pushToast],
+  )
+
+  useEffect(() => {
+    if (!canUpdate) return
+    const first = window.setTimeout(() => void checkForUpdate(false), updates.FIRST_UPDATE_CHECK_DELAY_MS)
+    const every = window.setInterval(() => void checkForUpdate(false), updates.UPDATE_CHECK_INTERVAL_MS)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(every)
+    }
+  }, [canUpdate, checkForUpdate])
+
+  const installUpdate = useCallback(async () => {
+    if (!update) return
+    setUpdateStatus('installing')
+    setUpdateError('')
+    setUpdateProgress(null)
+    try {
+      await updates.installAndRestart(update, setUpdateProgress)
+    } catch (error) {
+      setUpdateStatus('error')
+      setUpdateError(updates.updateErrorText(error))
+    }
+  }, [update])
 
   /** Saves Terminal Preferences; returns an error message, or null. */
   const saveTerminalPrefs = useCallback(async (next) => {
@@ -376,6 +437,7 @@ export default function App() {
           onChangeShell={handleChangeShell}
           onOpenTerminalPreferences={() => setTerminalPrefsOpen(true)}
           onOpenThemePicker={appearance ? () => setThemePickerOpen(true) : null}
+          onCheckForUpdates={canUpdate ? () => void checkForUpdate(true) : null}
         />
             </div>
           </div>
@@ -456,6 +518,16 @@ export default function App() {
           appearance={appearance}
           onChange={saveAppearance}
           onClose={() => setThemePickerOpen(false)}
+        />
+      ) : null}
+      {update && updateLater !== update.version ? (
+        <UpdateBanner
+          update={update}
+          status={updateStatus}
+          progress={updateProgress}
+          errorText={updateError}
+          onInstall={() => void installUpdate()}
+          onLater={() => setUpdateLater(update.version)}
         />
       ) : null}
       <ToastStack toasts={toasts} />

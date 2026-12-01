@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-can-self-update"
+description = "Enables the can_self_update command."
+commands.allow = ["can_self_update"]

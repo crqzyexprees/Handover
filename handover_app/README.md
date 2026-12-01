@@ -55,6 +55,14 @@ npm run build:tauri
 
 Builds icons → release backend → sidecar bundle → AppImage. Output under `src-tauri/target/release/bundle/`.
 
+### In-app updates
+
+Installed AppImages check GitHub for a newer release (shortly after start, then every 12 hours, or **+** → **Check for updates…**) and offer **Install and restart**. They read `latest.json` from the newest release and only install an AppImage signed with the updater key, whose public half is in `tauri.conf.json`.
+
+- The build signs the AppImage with `~/.config/handover-release/updater.key` (or `HANDOVER_UPDATER_KEY`; password in `HANDOVER_UPDATER_KEY_PASSWORD`, empty by default) and writes `bundle/appimage/latest.json` and `Handover_<version>_amd64.AppImage.sig`. Without the key it warns and the release won't be offered as an update.
+- Upload **`latest.json`** to the GitHub release next to the AppImage, or installed copies won't see it.
+- Keep a backup of the key. If it's lost, installed copies can't verify any later release, and everyone has to download the next one by hand.
+
 ## Browser-only dev
 
 ```bash

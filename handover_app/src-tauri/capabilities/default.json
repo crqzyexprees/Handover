@@ -13,6 +13,9 @@
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
     "allow-get-backend-port",
-    "allow-get-backend-token"
+    "allow-get-backend-token",
+    "allow-can-self-update",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

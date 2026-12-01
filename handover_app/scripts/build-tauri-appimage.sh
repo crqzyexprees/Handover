@@ -16,6 +16,11 @@ APPIMAGE_NAME="Handover_${VERSION}_amd64.AppImage"
 APPIMAGE_PATH="$BUNDLE_DIR/$APPIMAGE_NAME"
 RUNTIME_FILE="$TAURI_DIR/target/appimage-runtime-x86_64"
 RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+# Signs the AppImage for in-app updates (tauri.conf.json holds the public
+# key). Keep it out of the repo and backed up: without it, installed copies
+# can't verify (so won't install) later releases.
+UPDATER_KEY="${HANDOVER_UPDATER_KEY:-$HOME/.config/handover-release/updater.key}"
+RELEASE_URL="https://github.com/crqzyexprees/Handover/releases/download/v${VERSION}/${APPIMAGE_NAME}"
 
 sync_appdir_icons() {
   [[ -d "$APPDIR" ]] || return 0
@@ -99,7 +104,32 @@ fi
 mkdir -p "$APPDIR/usr/bin"
 cp "$TAURI_DIR/target/release/handover-desktop" "$APPDIR/usr/bin/handover-desktop"
 chmod +x "$APPDIR/usr/bin/handover-desktop"
+# Mark the binary as an AppImage, as Tauri's bundler does for its own
+# bundles (same-length string), so the updater installs an AppImage.
+perl -pi -e 's/__TAURI_BUNDLE_TYPE_VAR_UNK/__TAURI_BUNDLE_TYPE_VAR_APP/g' "$APPDIR/usr/bin/handover-desktop"
 mkdir -p "$BUNDLE_DIR"
 ARCH=x86_64 "$APPIMAGETOOL" --runtime-file "$RUNTIME_FILE" "$APPDIR" "$APPIMAGE_PATH"
 
 echo "AppImage ready: $APPIMAGE_PATH"
+
+# In-app updates: the signature and latest.json go on the GitHub release
+# next to the AppImage; the app reads releases/latest/download/latest.json.
+rm -f "$APPIMAGE_PATH.sig" "$BUNDLE_DIR/latest.json"
+if [[ -f "$UPDATER_KEY" ]]; then
+  npx tauri signer sign -f "$UPDATER_KEY" -p "${HANDOVER_UPDATER_KEY_PASSWORD:-}" "$APPIMAGE_PATH" >/dev/null
+  SIG_PATH="$APPIMAGE_PATH.sig" VERSION="$VERSION" URL="$RELEASE_URL" OUT="$BUNDLE_DIR/latest.json" node -e '
+    const fs = require("fs")
+    const entry = { signature: fs.readFileSync(process.env.SIG_PATH, "utf8").trim(), url: process.env.URL }
+    const manifest = {
+      version: process.env.VERSION,
+      notes: `Handover ${process.env.VERSION}`,
+      pub_date: new Date().toISOString(),
+      platforms: { "linux-x86_64": entry, "linux-x86_64-appimage": entry },
+    }
+    fs.writeFileSync(process.env.OUT, JSON.stringify(manifest, null, 2) + "\n")
+  '
+  echo "Signed; upload with the AppImage: $BUNDLE_DIR/latest.json and $APPIMAGE_PATH.sig"
+else
+  echo "WARNING: no updater key at $UPDATER_KEY; this AppImage is unsigned and" >&2
+  echo "installed copies won't offer it as an update." >&2
+fi

@@ -21,6 +21,8 @@ use anyhow::{Context, Result};
 mod desktop_entry;
 #[cfg(target_os = "linux")]
 mod refresh_rate;
+#[cfg(target_os = "linux")]
+mod self_update;
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, RunEvent, State};
 
@@ -396,6 +398,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Checks GitHub for a signed newer AppImage (see self_update.rs and
+        // scripts/build-tauri-appimage.sh, which signs and writes latest.json).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 if let Some(icon) = app.default_window_icon().cloned() {
@@ -421,7 +427,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_backend_port,
-            get_backend_token
+            get_backend_token,
+            #[cfg(target_os = "linux")]
+            self_update::can_self_update
         ])
         .build(tauri::generate_context!());
 

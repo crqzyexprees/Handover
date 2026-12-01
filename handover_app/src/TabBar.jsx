@@ -37,6 +37,7 @@ export default function TabBar({
   onChangeShell,
   onOpenTerminalPreferences,
   onOpenThemePicker,
+  onCheckForUpdates,
 }) {
   const [showCreateMenu, setShowCreateMenu] = useState(false)
 
@@ -191,6 +192,18 @@ export default function TabBar({
                 className="mb-3 block w-full text-left text-[11px] text-ui-accent hover:underline"
               >
                 Theme…
+              </button>
+            ) : null}
+            {onCheckForUpdates ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateMenu(false)
+                  onCheckForUpdates()
+                }}
+                className="-mt-2 mb-3 block w-full text-left text-[11px] text-ui-accent hover:underline"
+              >
+                Check for updates…
               </button>
             ) : null}
             <div className="mb-2 text-[11px] font-medium text-ui-muted">Open as:</div>

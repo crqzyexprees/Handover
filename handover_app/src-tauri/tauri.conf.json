@@ -46,5 +46,11 @@
       "icons/icon.icns"
     ],
     "externalBin": ["binaries/handover-backend"]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE0MjVBMzZENzczMEFCMEQKUldRTnF6QjNiYU1sRkZsYVV1QVFQRWhtcmFQOG9Sa0xnV1UwdkxIRXZFKytZOFpWb1dOaG5SVEYK",
+      "endpoints": ["https://github.com/crqzyexprees/Handover/releases/latest/download/latest.json"]
+    }
   }
 }
