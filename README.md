@@ -2,7 +2,7 @@
 
 Multi-terminal AI CLI orchestration with Docker sandboxes and project handoffs.
 
-**Current release:** v1.0.10
+**Current release:** v1.1.0
 
 > **Version policy:** Never bump or rename the version automatically. Change `package.json`, `Cargo.toml`, `tauri.conf.json`, or the line above **only** when the owner explicitly asks. See [`VERSION_POLICY.md`](VERSION_POLICY.md).
 

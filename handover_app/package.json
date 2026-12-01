@@ -1,7 +1,7 @@
 {
   "name": "handover",
   "private": true,
-  "version": "1.0.10",
+  "version": "1.1.0",
   "description": "Multi-terminal AI CLI orchestration with Docker sandboxes and project handoffs.",
   "author": "Handover",
   "type": "module",

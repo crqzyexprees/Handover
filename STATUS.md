@@ -1,6 +1,6 @@
 # Status
 
-Where Handover stands, so work can pick up later. Last updated 2026-11-29 (version 1.0.9, plus Themes, 120 fps and the AppImage logo fix, not yet released).
+Where Handover stands, so work can pick up later. Last updated 2026-12-01 (version 1.1.0).
 
 ## Left to do
 
@@ -28,16 +28,22 @@ Where Handover stands, so work can pick up later. Last updated 2026-11-29 (versi
 
 5. **Check the taskbar logo on another laptop** after rebuilding (`npm run build:tauri`). The first launch may still show a generic icon while the desktop notices the new entry; the second should show the logo.
 
+6. **Back up the updater signing key** somewhere off this laptop, such as a password manager. It is `~/.config/handover-release/updater.key` (made 2026-12-01; no password), with a copy in `~/Documents/projects/signingkeys/`. Every release is signed with it; if it's lost, installed copies stop accepting updates. Never commit it.
+
+7. **When releasing, upload `latest.json` with the AppImage.** The build writes it to `handover_app/src-tauri/target/release/bundle/appimage/latest.json`. The release must be marked "latest" on GitHub, since that's the one the app reads.
+
+8. **Install 1.1.0 by hand on other computers.** 1.0.10 and older have no updater; from 1.1.0 on, updates install from inside the app.
+
 ### Not fixed yet
 
-6. **Black and gray bands in the terminal area (desktop app only).** A screenshot showed patches of the window that weren't redrawn. In WebKitGTK the terminal always filled its area correctly, so this looks like a WebKitGTK repaint problem, likely tied to fractional scaling (1.6) on KDE Wayland with the AMD GPU. Not reproduced. Next step: if it happens again, start the app with
+9. **Black and gray bands in the terminal area (desktop app only).** A screenshot showed patches of the window that weren't redrawn. In WebKitGTK the terminal always filled its area correctly, so this looks like a WebKitGTK repaint problem, likely tied to fractional scaling (1.6) on KDE Wayland with the AMD GPU. Not reproduced. Next step: if it happens again, start the app with
    `WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/Applications/Handover.AppImage`.
    If the bands go away, make the app set that variable itself on Linux.
 
 ### Small, optional
 
-7. The Terminal Preferences window jumps up a little when the "Use my shell config" warning appears.
-8. Project Settings has only a Close button, while Terminal Preferences has Close and Cancel.
+10. The Terminal Preferences window jumps up a little when the "Use my shell config" warning appears.
+11. Project Settings has only a Close button, while Terminal Preferences has Close and Cancel.
 
 ### Known limits (by design, for now)
 
@@ -46,6 +52,10 @@ Where Handover stands, so work can pick up later. Last updated 2026-11-29 (versi
 - Windows isn't supported (the backend is Unix-only). macOS isn't tested.
 
 ## Done
+
+### 2026-12-01
+
+- **In-app updates for the AppImage.** Shortly after start, every 12 hours, and from **+** → **Check for updates…**, the app reads `latest.json` from the newest GitHub release. If that release is newer, a card offers **Install and restart** or **Later**. Installing downloads the new AppImage, checks its signature against the public key in `tauri.conf.json`, puts it in place of the running AppImage (same path, so launchers and symlinks keep working) and restarts. Uses Tauri's updater plugin. Only AppImages in a folder you can write to offer updates (`src-tauri/src/self_update.rs`). deb/rpm installs and dev builds don't, and neither does the browser version. Tested with a local release server: a tampered AppImage was refused, with a message, and the installed file stayed as it was; a correctly signed one replaced the file and the app restarted. Terminals keep running through the restart (the backend stays up).
 
 ### 2026-11-29 (later)
 
