@@ -12,6 +12,26 @@ _Avoid_: Workspace, repo
 One terminal belonging to a Project, running in a single Sandbox Mode for its whole life.
 _Avoid_: Tab, container, shell
 
+**Instance Number**:
+The number an Instance gets when it opens, counted within its Project and kept until it closes: closing Terminal 1 leaves Terminal 2 as Terminal 2. A new Instance takes one more than the highest number still open.
+_Avoid_: index, position, tab number
+
+**Instance Name**:
+An optional name the user gives an Instance, shown wherever the Instance appears in place of "Terminal" and its Instance Number. It lasts as long as the Instance; two Instances may share one.
+_Avoid_: tab name, terminal name, title
+
+**Terminal Title**:
+What the program running in an Instance currently calls itself, such as a shell's `user@host:~/dir`. Set by that program, never by the user, and never saved.
+_Avoid_: OSC title, window title
+
+**AI Tool**:
+An AI coding CLI running in an Instance, such as Claude Code, Codex, Cursor or Gemini CLI: the program a Handoff's prompts are typed into. An Instance shows the outermost one running in it, or none.
+_Avoid_: agent, CLI, model, assistant
+
+**Model Server**:
+A local program serving AI models to AI Tools, such as Lemonade or Ollama. Nobody types prompts into it, so an Instance running only a Model Server has no AI Tool.
+_Avoid_: AI Tool, LLM, backend
+
 **Terminal Session**:
 The live connection between an Instance and the window showing it: what the user types goes in, and what the terminal prints comes out.
 _Avoid_: Bridge, socket, PTY bridge
