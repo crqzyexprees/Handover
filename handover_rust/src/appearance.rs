@@ -134,7 +134,10 @@ mod tests {
 
     #[test]
     fn missing_or_broken_appearance_is_the_default() {
-        assert_eq!(Appearance::from_app_config(&json!({})), Appearance::default());
+        assert_eq!(
+            Appearance::from_app_config(&json!({})),
+            Appearance::default()
+        );
         let broken = json!({ APPEARANCE_KEY: { "theme": 7 } });
         assert_eq!(Appearance::from_app_config(&broken), Appearance::default());
     }

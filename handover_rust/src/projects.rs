@@ -25,15 +25,15 @@ use tokio::sync::{Mutex, RwLock};
 use tracing::warn;
 use uuid::Uuid;
 
+use crate::appearance::{Appearance, APPEARANCE_KEY};
 use crate::local_config;
 use crate::model::{
     basename_from_path, Instance, Project, ProjectConfig, ProjectState, ResourceStats, SandboxMode,
 };
 use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
-use crate::appearance::{Appearance, APPEARANCE_KEY};
 use crate::shell::{PreferencesUpdate, TerminalPreferences, PREFERENCES_KEY};
-use crate::state::{self, monotonic_secs, Snapshot};
+use crate::state::{self, unix_secs, Snapshot};
 
 #[derive(Debug)]
 pub enum ProjectError {
@@ -344,9 +344,7 @@ impl Projects {
             let mut inner = self.inner.write().await;
             inner.projects.insert(project.id.clone(), project.clone());
             inner.configs.insert(project.id.clone(), config.clone());
-            inner
-                .last_active
-                .insert(project.id.clone(), monotonic_secs());
+            inner.last_active.insert(project.id.clone(), unix_secs());
         }
         if write_file {
             if let Err(e) = local_config::write_local_config(&project.path, &config).await {
@@ -398,7 +396,7 @@ impl Projects {
             inner.focused = Some(project_id.to_string());
             inner
                 .last_active
-                .insert(project_id.to_string(), monotonic_secs());
+                .insert(project_id.to_string(), unix_secs());
             state == ProjectState::Suspended
         };
         if suspended {
@@ -418,7 +416,7 @@ impl Projects {
             .write()
             .await
             .last_active
-            .insert(project_id.to_string(), monotonic_secs());
+            .insert(project_id.to_string(), unix_secs());
         self.persist().await
     }
 
@@ -573,7 +571,7 @@ impl Projects {
             mem_limit: container_id.as_ref().map(|_| config.mem_limit),
             container_id,
             custom_env_vars: config.custom_env_vars,
-            opened_at: monotonic_secs(),
+            opened_at: unix_secs(),
             shell: prefs.shell,
             own_shell_config,
         };

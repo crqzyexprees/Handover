@@ -396,7 +396,6 @@ pub fn run() {
 
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         // Checks GitHub for a signed newer AppImage (see self_update.rs and
         // scripts/build-tauri-appimage.sh, which signs and writes latest.json).

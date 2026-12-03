@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 
 use axum::extract::{Path, Query, State, WebSocketUpgrade};
 use axum::http::StatusCode;
@@ -42,7 +43,7 @@ use crate::model::{
 use crate::projects::{ProjectError, ProjectView, Projects};
 use crate::pty::Terminals;
 use crate::sandbox::{DockerSandbox, NativeSandbox, SandboxError, Sandboxes};
-use crate::state::{monotonic_secs, RAM_EMERGENCY_THRESHOLD, RAM_SUSPEND_THRESHOLD};
+use crate::state::{RAM_EMERGENCY_THRESHOLD, RAM_SUSPEND_THRESHOLD};
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn"));
@@ -70,22 +71,40 @@ struct Cli {
 
 /// Request activity, for `--idle-exit-secs`: when the last request ended,
 /// and how many are still running (a container can take a while to start).
-#[derive(Default)]
+/// Times are on the monotonic clock (milliseconds since `start`), so a wall
+/// clock jump (NTP, manual change) can't make the backend exit early or
+/// never.
 struct Activity {
-    last: AtomicU64,
+    start: Instant,
+    last_ms: AtomicU64,
     in_flight: AtomicU64,
 }
 
+impl Default for Activity {
+    fn default() -> Self {
+        Self {
+            start: Instant::now(),
+            last_ms: AtomicU64::new(0),
+            in_flight: AtomicU64::new(0),
+        }
+    }
+}
+
 impl Activity {
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.start.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
     fn touch(&self) {
-        self.last.store(monotonic_secs() as u64, Ordering::Relaxed);
+        self.last_ms.store(self.now_ms(), Ordering::Relaxed);
     }
     /// Seconds with no request running; 0 while one is.
     fn idle_secs(&self) -> u64 {
         if self.in_flight.load(Ordering::SeqCst) > 0 {
             return 0;
         }
-        (monotonic_secs() as u64).saturating_sub(self.last.load(Ordering::Relaxed))
+        self.now_ms()
+            .saturating_sub(self.last_ms.load(Ordering::Relaxed))
+            / 1000
     }
     /// Counts a request as running until the returned guard drops.
     fn begin(self: &Arc<Self>) -> RequestGuard {
@@ -1380,14 +1399,30 @@ mod tests {
         assert_eq!(ping["busy"], 0);
     }
 
+    /// An `Activity` whose clock started `secs` ago.
+    fn activity_started_ago(secs: u64) -> Arc<Activity> {
+        let activity = Activity::default();
+        Arc::new(Activity {
+            start: activity.start - std::time::Duration::from_secs(secs),
+            ..activity
+        })
+    }
+
     #[test]
     fn a_running_request_is_never_idle() {
-        let activity = Arc::new(Activity::default());
-        activity.last.store(0, Ordering::Relaxed);
+        let activity = activity_started_ago(120);
         let guard = activity.begin();
-        activity.last.store(0, Ordering::Relaxed); // as if it began long ago
+        activity.last_ms.store(0, Ordering::Relaxed); // as if it began long ago
         assert_eq!(activity.idle_secs(), 0);
         drop(guard);
+        assert!(activity.idle_secs() < 5);
+    }
+
+    #[test]
+    fn idle_time_counts_from_the_last_request() {
+        let activity = activity_started_ago(120);
+        assert!(activity.idle_secs() >= 119, "no request yet");
+        activity.touch();
         assert!(activity.idle_secs() < 5);
     }
 

@@ -70,7 +70,7 @@ jobs:
       - run: npm run build
 
   desktop:
-    name: Desktop shell (fmt, clippy)
+    name: Desktop shell (fmt, clippy, test)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -99,3 +99,5 @@ jobs:
         run: cargo fmt --check
       - working-directory: handover_app/src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
+      - working-directory: handover_app/src-tauri
+        run: cargo test --locked

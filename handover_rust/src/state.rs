@@ -121,7 +121,7 @@ pub async fn save(path: &Path, snapshot: &Snapshot) -> anyhow::Result<()> {
     };
     // Write then rename, so a crash mid-write never truncates the file.
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, serde_json::to_string_pretty(&disk)?)
+    write_private(&tmp, serde_json::to_string_pretty(&disk)?.as_bytes())
         .await
         .with_context(|| format!("failed to write {}", tmp.display()))?;
     fs::rename(&tmp, path)
@@ -130,7 +130,30 @@ pub async fn save(path: &Path, snapshot: &Snapshot) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn monotonic_secs() -> f64 {
+/// Writes a file only the current user can read: Project settings can hold
+/// secrets (`custom_env_vars`).
+async fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut file = opts.open(path).await?;
+    // `mode` applies only on create; a leftover temp file keeps its own.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))
+            .await?;
+    }
+    file.write_all(contents).await?;
+    file.flush().await
+}
+
+/// Wall-clock Unix seconds, for timestamps that are saved or shown
+/// (`last_active`, `opened_at`). Not for measuring durations: the clock can
+/// jump (NTP, suspend, manual changes).
+pub fn unix_secs() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
@@ -197,6 +220,24 @@ mod tests {
         snapshot.last_active.insert("project-1".into(), 42.0);
         save(&path, &snapshot).await.unwrap();
         assert_eq!(load(&path).await.unwrap(), snapshot);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn saved_state_is_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.json");
+        // A leftover temp file from a crash, readable by everyone.
+        std::fs::write(path.with_extension("json.tmp"), "{}").unwrap();
+        std::fs::set_permissions(
+            path.with_extension("json.tmp"),
+            std::fs::Permissions::from_mode(0o644),
+        )
+        .unwrap();
+        save(&path, &Snapshot::default()).await.unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[tokio::test]

@@ -6,8 +6,10 @@
 //!
 //! 1. A per-launch secret token, required on every route except the bare
 //!    health check `GET /`: as the `x-handover-token` header for HTTP, or the
-//!    `token` query parameter for WebSockets (browsers can't set WebSocket
-//!    headers). The desktop shell generates it and hands it to the frontend.
+//!    `token` query parameter for WebSockets only (browsers can't set
+//!    WebSocket headers). A query token is refused on every other route, so
+//!    it can't leak through an ordinary link, history entry or `Referer`.
+//!    The desktop shell generates it and hands it to the frontend.
 //! 2. CORS limited to the app's own origins, so other pages can't even read
 //!    responses.
 
@@ -63,20 +65,27 @@ fn token_from_query(query: Option<&str>) -> Option<String> {
     })
 }
 
-/// Rejects requests without the right token (except the `GET /` health check
-/// the desktop shell polls, and CORS preflights, which carry no headers).
-pub async fn require_token(State(token): State<AuthToken>, req: Request, next: Next) -> Response {
-    let path = req.uri().path();
-    if path == "/" || req.method() == Method::OPTIONS {
-        return next.run(req).await;
-    }
-    let supplied = req
+/// The token a request carries: the header, or on WebSocket routes (`/ws/`)
+/// the `token` query parameter.
+fn supplied_token(req: &Request) -> Option<String> {
+    let header = req
         .headers()
         .get(TOKEN_HEADER)
         .and_then(|v| v.to_str().ok())
-        .map(String::from)
-        .or_else(|| token_from_query(req.uri().query()));
-    match supplied {
+        .map(String::from);
+    if header.is_some() || !req.uri().path().starts_with("/ws/") {
+        return header;
+    }
+    token_from_query(req.uri().query())
+}
+
+/// Rejects requests without the right token (except the `GET /` health check
+/// the desktop shell polls, and CORS preflights, which carry no headers).
+pub async fn require_token(State(token): State<AuthToken>, req: Request, next: Next) -> Response {
+    if req.uri().path() == "/" || req.method() == Method::OPTIONS {
+        return next.run(req).await;
+    }
+    match supplied_token(&req) {
         Some(candidate) if token.matches(&candidate) => next.run(req).await,
         _ => (StatusCode::UNAUTHORIZED, "missing or invalid token").into_response(),
     }
@@ -117,6 +126,51 @@ mod tests {
         );
         assert_eq!(token_from_query(Some("session=3")), None);
         assert_eq!(token_from_query(None), None);
+    }
+
+    async fn status_for(uri: &str, header: Option<&str>) -> StatusCode {
+        use axum::body::Body;
+        use axum::routing::get;
+        use tower::ServiceExt;
+        let app = axum::Router::new()
+            .route("/api/ping", get(|| async { "ok" }))
+            .route("/ws/pty/{id}", get(|| async { "ok" }))
+            .layer(axum::middleware::from_fn_with_state(
+                AuthToken("secret".into()),
+                require_token,
+            ));
+        let mut req = axum::http::Request::builder().uri(uri);
+        if let Some(h) = header {
+            req = req.header(TOKEN_HEADER, h);
+        }
+        app.oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[tokio::test]
+    async fn query_token_is_accepted_only_on_websocket_routes() {
+        assert_eq!(
+            status_for("/ws/pty/1?token=secret", None).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            status_for("/ws/pty/1?token=wrong", None).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            status_for("/api/ping?token=secret", None).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            status_for("/api/ping", Some("secret")).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            status_for("/api/ping", Some("wrong")).await,
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[test]
