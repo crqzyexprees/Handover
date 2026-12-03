@@ -1,6 +1,6 @@
 # Status
 
-Where Handover stands, so work can pick up later. Last updated 2026-12-01 (version 1.1.0).
+Where Handover stands, so work can pick up later. Last updated 2026-12-03 (version 1.1.0).
 
 ## Left to do
 
@@ -40,11 +40,6 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-01 (versi
    `WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/Applications/Handover.AppImage`.
    If the bands go away, make the app set that variable itself on Linux.
 
-### Small, optional
-
-10. The Terminal Preferences window jumps up a little when the "Use my shell config" warning appears.
-11. Project Settings has only a Close button, while Terminal Preferences has Close and Cancel.
-
 ### Known limits (by design, for now)
 
 - A login refreshed inside a Docker terminal isn't saved back to your PC; the container's copy goes away when it closes.
@@ -52,6 +47,25 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-01 (versi
 - Windows isn't supported (the backend is Unix-only). macOS isn't tested.
 
 ## Done
+
+### 2026-12-03
+
+- **Tighter security.**
+  - The desktop app has a strict Content Security Policy: scripts only from the app, network only to the local backend. It was off before.
+  - The unused shell plugin is gone.
+  - The backend accepts its token in the URL only for terminal WebSockets; every other request must send it as a header.
+  - `state.json` is readable only by you, because project settings can hold secrets.
+  - The backend's idle exit uses the monotonic clock, so a system clock change can't trigger or block it.
+  - CI also runs the desktop crate's tests.
+  - Tested in the real desktop app: the policy blocks inline scripts and off-site images, while terminals, themes and the API work. Tauri applies no policy to the Vite dev server, so dev mode is unaffected.
+- **Code tidy-up.**
+  - The backend's API moved out of `main.rs` into `routes.rs`.
+  - `App.jsx` uses hooks for toasts, theme and updates.
+  - Only one dialog can be open at a time, and closing a project closes its dialogs.
+- **Dialog polish.**
+  - Project Settings and Terminal Preferences both end with Cancel and Save, sized like the other dialogs; the extra Close at the top is gone.
+  - Terminal Preferences no longer jumps when "Use my shell config" is ticked: its note is always shown and only turns into a warning.
+  - Checked by clicking through every dialog in Firefox.
 
 ### 2026-12-01
 

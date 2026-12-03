@@ -195,16 +195,7 @@ export default function ProjectSettings({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
       <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
-        <div className="mb-4 flex shrink-0 items-center justify-between">
-          <h2 className="text-base font-semibold text-ui-strong">Project Settings</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded border border-ui-border px-2 py-0.5 text-xs text-ui-fg hover:bg-ui-hover"
-          >
-            Close
-          </button>
-        </div>
+        <h2 className="mb-4 shrink-0 text-base font-semibold text-ui-strong">Project Settings</h2>
 
         {loadError ? (
           <p
@@ -427,14 +418,21 @@ export default function ProjectSettings({
         </div>
 
         {errorText ? <p className="mt-3 shrink-0 text-xs text-ui-error">{errorText}</p> : null}
-        <div className="mt-4 flex shrink-0 justify-end">
+        <div className="mt-4 flex shrink-0 justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded border border-ui-border bg-ui-bg px-3 py-1.5 text-sm text-ui-fg hover:bg-ui-hover disabled:opacity-40"
+          >
+            Cancel
+          </button>
           <button
             type="button"
             disabled={isSaving}
             onClick={() => void handleSave()}
-            className="rounded border border-ui-border bg-ui-active px-4 py-2 text-sm font-medium text-ui-strong hover:bg-ui-hover disabled:opacity-50"
+            className="rounded border border-ui-border bg-ui-active px-3 py-1.5 text-sm font-medium text-ui-strong hover:bg-ui-hover disabled:opacity-50"
           >
-            {isSaving ? 'Saving...' : 'Save'}
+            {isSaving ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as api from './api.js'
+import { formatApiError } from './api.js'
 import { getProjectDisplayName } from './projectUtils.js'
 import {
   allInstances as listAllInstances,
@@ -16,83 +17,48 @@ import ProjectSettings from './ProjectSettings.jsx'
 import TerminalPreferences from './TerminalPreferences.jsx'
 import ThemePicker from './ThemePicker.jsx'
 import UpdateBanner from './UpdateBanner.jsx'
-import * as updates from './updates.js'
-import { EMPTY_APPEARANCE, applyTheme, currentTheme } from './themes/theme.js'
 import Sidebar from './Sidebar.jsx'
 import TabBar from './TabBar.jsx'
 import TerminalView from './TerminalView.jsx'
 import TitleBar from './TitleBar.jsx'
+import ToastStack from './ToastStack.jsx'
+import { useAppearance } from './useAppearance.js'
+import { useAutoUpdate } from './useAutoUpdate.js'
+import { useToasts } from './useToasts.js'
 
-/** Error text from a failed request (`request()` in api.js). */
-function formatApiError(error) {
-  if (error == null) return 'Unknown error'
-  if (typeof error === 'string') return error
-  if (typeof error !== 'object') return 'Request failed'
-  if (typeof error.detail === 'string') return error.detail
-  if (error.message) return String(error.message)
-  if (error.httpStatus) return `Request failed (${error.httpStatus})`
-  return 'Request failed'
-}
-
-const TOAST_VARIANT_CLASS = {
-  error: 'border-ui-error-border bg-ui-error-bg text-ui-error',
-  success: 'border-ui-ok-border bg-ui-ok-bg text-ui-ok',
-  warn: 'border-ui-warn-border bg-ui-warn-bg text-ui-warn',
-  info: 'border-ui-border bg-ui-panel text-ui-fg',
-}
-
-function ToastStack({ toasts }) {
-  return (
-    <div className="pointer-events-none fixed bottom-9 right-4 z-50 flex max-w-sm flex-col gap-2">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`pointer-events-auto rounded-sm border px-3 py-2 text-sm shadow-lg ${
-            TOAST_VARIANT_CLASS[t.variant] ?? TOAST_VARIANT_CLASS.info
-          }`}
-        >
-          {t.message}
-        </div>
-      ))}
-    </div>
-  )
+/**
+ * Dialogs, one at a time: `activeModal` is `{ name, projectId }` or null.
+ * `projectId` is the Project the dialog was opened for (Project-wide
+ * dialogs only); closing that Project closes the dialog.
+ */
+const MODAL = {
+  handover: 'handover',
+  history: 'history',
+  resources: 'resources',
+  broadcast: 'broadcast',
+  projectSettings: 'projectSettings',
+  terminalPrefs: 'terminalPrefs',
+  theme: 'theme',
 }
 
 export default function App() {
   const [store, dispatch] = useReducer(projectReducer, initialProjectState)
   const { projects, focusedProjectId, focusedInstanceId } = store
-  const [toasts, setToasts] = useState([])
-  const [handoverOpen, setHandoverOpen] = useState(false)
-  const [handoffHistoryOpen, setHandoffHistoryOpen] = useState(false)
-  const [resourcesOpen, setResourcesOpen] = useState(false)
-  const [broadcastOpen, setBroadcastOpen] = useState(false)
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
-  const [settingsProjectId, setSettingsProjectId] = useState(null)
+  const { toasts, pushToast } = useToasts()
+  const { appearance, saveAppearance } = useAppearance(pushToast)
+  const autoUpdate = useAutoUpdate(pushToast)
+  const [activeModal, setActiveModal] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [ptyConnections, setPtyConnections] = useState({})
   const [terminalPrefs, setTerminalPrefs] = useState(null)
-  const [terminalPrefsOpen, setTerminalPrefsOpen] = useState(false)
-  /** Theme choice and imported Themes; null until loaded (the cached Theme shows meanwhile). */
-  const [appearance, setAppearance] = useState(null)
-  const [themePickerOpen, setThemePickerOpen] = useState(false)
-  /** In-app updates: only an AppImage in a writable folder offers them. */
-  const [canUpdate, setCanUpdate] = useState(false)
-  const [update, setUpdate] = useState(null)
-  const [updateStatus, setUpdateStatus] = useState('idle')
-  const [updateProgress, setUpdateProgress] = useState(null)
-  const [updateError, setUpdateError] = useState('')
-  /** Version the user put off with "Later" (until the next start or a manual check). */
-  const [updateLater, setUpdateLater] = useState(null)
   const restoreToastShownRef = useRef(false)
 
-  const pushToast = useCallback((message, variant = 'error', durationMs = 5000) => {
-    const id =
-      globalThis.crypto?.randomUUID?.() ??
-      `${Date.now()}-${Math.random().toString(16).slice(2)}`
-    setToasts((prev) => [...prev, { id, message, variant }])
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((x) => x.id !== id))
-    }, durationMs)
+  const openModal = useCallback((name, projectId = null) => {
+    setActiveModal({ name, projectId })
+  }, [])
+  /** Closes `name` if it is still the open dialog (a late close never closes another). */
+  const closeModal = useCallback((name) => {
+    setActiveModal((current) => (current?.name === name ? null : current))
   }, [])
 
   const handlePtyConnectionChange = useCallback((instanceId, status) => {
@@ -140,89 +106,6 @@ export default function App() {
       ignore = true
     }
   }, [])
-
-  useEffect(() => {
-    let ignore = false
-    void api.getAppearance().then(({ data, error }) => {
-      if (ignore) return
-      if (error) pushToast(`Could not load your theme: ${formatApiError(error)}`, 'error')
-      setAppearance(data ?? EMPTY_APPEARANCE)
-    })
-    return () => {
-      ignore = true
-    }
-  }, [pushToast])
-
-  useEffect(() => {
-    if (appearance) applyTheme(currentTheme(appearance))
-  }, [appearance])
-
-  /** Shows `next` at once and saves it; returns an error message, or null. */
-  const saveAppearance = useCallback(
-    async (next) => {
-      const previous = appearance
-      setAppearance(next)
-      const { data, error } = await api.saveAppearance(next)
-      if (error) {
-        setAppearance(previous)
-        return `Could not save the theme: ${formatApiError(error)}`
-      }
-      setAppearance(data)
-      return null
-    },
-    [appearance],
-  )
-
-  useEffect(() => {
-    let ignore = false
-    void updates.canSelfUpdate().then((ok) => {
-      if (!ignore) setCanUpdate(ok)
-    })
-    return () => {
-      ignore = true
-    }
-  }, [])
-
-  /** Looks for a newer release; only a manual check reports "none" or errors. */
-  const checkForUpdate = useCallback(
-    async (manual) => {
-      try {
-        const found = await updates.findUpdate()
-        if (found) {
-          setUpdate(found)
-          if (manual) setUpdateLater(null)
-        } else if (manual) {
-          pushToast('Handover is up to date.', 'info')
-        }
-      } catch (error) {
-        if (manual) pushToast(`Could not check for updates: ${updates.updateErrorText(error)}`, 'error')
-      }
-    },
-    [pushToast],
-  )
-
-  useEffect(() => {
-    if (!canUpdate) return
-    const first = window.setTimeout(() => void checkForUpdate(false), updates.FIRST_UPDATE_CHECK_DELAY_MS)
-    const every = window.setInterval(() => void checkForUpdate(false), updates.UPDATE_CHECK_INTERVAL_MS)
-    return () => {
-      window.clearTimeout(first)
-      window.clearInterval(every)
-    }
-  }, [canUpdate, checkForUpdate])
-
-  const installUpdate = useCallback(async () => {
-    if (!update) return
-    setUpdateStatus('installing')
-    setUpdateError('')
-    setUpdateProgress(null)
-    try {
-      await updates.installAndRestart(update, setUpdateProgress)
-    } catch (error) {
-      setUpdateStatus('error')
-      setUpdateError(updates.updateErrorText(error))
-    }
-  }, [update])
 
   /** Saves Terminal Preferences; returns an error message, or null. */
   const saveTerminalPrefs = useCallback(async (next) => {
@@ -326,12 +209,10 @@ export default function App() {
         pushToast(`Could not unload project: ${formatApiError(error)}`, 'error')
         return
       }
-      if (focusedProjectId === projectId) {
-        setHandoverOpen(false)
-      }
+      setActiveModal((current) => (current?.projectId === projectId ? null : current))
       dispatch(projectActions.projectClosed(projectId))
     },
-    [focusedProjectId, pushToast],
+    [pushToast],
   )
 
   const handleStopInstance = useCallback((instanceId) => {
@@ -358,10 +239,10 @@ export default function App() {
     [pushToast],
   )
 
-  const handleOpenProjectSettings = useCallback((projectId) => {
-    setSettingsProjectId(projectId)
-    setIsSettingsModalOpen(true)
-  }, [])
+  const handleOpenProjectSettings = useCallback(
+    (projectId) => openModal(MODAL.projectSettings, projectId),
+    [openModal],
+  )
 
   /** `config` is what the backend saved (and will use). */
   const handleSaveProjectConfig = useCallback((projectId, config) => {
@@ -384,7 +265,10 @@ export default function App() {
     )
   }, [pushToast, store.projects])
 
-  const settingsProject = findProject(store, settingsProjectId)
+  const modalName = activeModal?.name ?? null
+  /** The Project a Project-wide dialog was opened for. */
+  const modalProject = findProject(store, activeModal?.projectId)
+  const modalProjectId = modalProject?.id ?? null
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-ui-bg text-ui-fg">
@@ -429,15 +313,17 @@ export default function App() {
           onStartInstance={handleStartInstance}
           onFocusInstance={handleFocusInstance}
           onStopInstance={handleStopInstance}
-          onOpenHandover={() => setHandoverOpen(true)}
-          onOpenHandoffHistory={() => setHandoffHistoryOpen(true)}
-          onOpenResources={() => setResourcesOpen(true)}
-          onOpenBroadcast={() => setBroadcastOpen(true)}
+          onOpenHandover={() => openModal(MODAL.handover, focusedProjectId)}
+          onOpenHandoffHistory={() => openModal(MODAL.history, focusedProjectId)}
+          onOpenResources={() => openModal(MODAL.resources, focusedProjectId)}
+          onOpenBroadcast={() => openModal(MODAL.broadcast, focusedProjectId)}
           terminalPrefs={terminalPrefs}
           onChangeShell={handleChangeShell}
-          onOpenTerminalPreferences={() => setTerminalPrefsOpen(true)}
-          onOpenThemePicker={appearance ? () => setThemePickerOpen(true) : null}
-          onCheckForUpdates={canUpdate ? () => void checkForUpdate(true) : null}
+          onOpenTerminalPreferences={() => openModal(MODAL.terminalPrefs)}
+          onOpenThemePicker={appearance ? () => openModal(MODAL.theme) : null}
+          onCheckForUpdates={
+            autoUpdate.canUpdate ? () => void autoUpdate.checkForUpdate(true) : null
+          }
         />
             </div>
           </div>
@@ -467,67 +353,67 @@ export default function App() {
         </div>
       </div>
       <HandoverModal
-        key={`${focusedProjectId ?? 'none'}-${handoverOpen ? 'open' : 'closed'}`}
-        open={handoverOpen}
-        projectId={focusedProjectId}
-        instances={focusedProject?.instances ?? []}
+        key={`${modalProjectId ?? 'none'}-${modalName === MODAL.handover ? 'open' : 'closed'}`}
+        open={modalName === MODAL.handover}
+        projectId={modalProjectId}
+        instances={modalProject?.instances ?? []}
         ptyConnections={ptyConnections}
-        defaultMethod={focusedProject?.config.handoff_method}
-        onClose={() => setHandoverOpen(false)}
+        defaultMethod={modalProject?.config.handoff_method}
+        onClose={() => closeModal(MODAL.handover)}
         onExecute={handleExecuteHandover}
       />
       <HandoffHistoryPanel
-        open={handoffHistoryOpen}
-        projectId={focusedProjectId}
-        projectName={getProjectDisplayName(focusedProject)}
-        onClose={() => setHandoffHistoryOpen(false)}
+        open={modalName === MODAL.history}
+        projectId={modalProjectId}
+        projectName={getProjectDisplayName(modalProject)}
+        onClose={() => closeModal(MODAL.history)}
       />
       <ResourceDashboardPanel
-        open={resourcesOpen}
-        projectId={focusedProjectId}
-        onClose={() => setResourcesOpen(false)}
+        open={modalName === MODAL.resources}
+        projectId={modalProjectId}
+        onClose={() => closeModal(MODAL.resources)}
       />
       <BroadcastModal
-        key={`broadcast-${focusedProjectId ?? 'none'}-${broadcastOpen ? 'open' : 'closed'}`}
-        open={broadcastOpen}
-        projectId={focusedProjectId}
-        instances={focusedProject?.instances ?? []}
+        key={`broadcast-${modalProjectId ?? 'none'}-${modalName === MODAL.broadcast ? 'open' : 'closed'}`}
+        open={modalName === MODAL.broadcast}
+        projectId={modalProjectId}
+        instances={modalProject?.instances ?? []}
         ptyConnections={ptyConnections}
-        onClose={() => setBroadcastOpen(false)}
+        onClose={() => closeModal(MODAL.broadcast)}
       />
-      {isSettingsModalOpen && settingsProject ? (
+      {modalName === MODAL.projectSettings && modalProject ? (
         <ProjectSettings
-          key={settingsProject.id}
+          key={modalProject.id}
           isOpen
-          onClose={() => setIsSettingsModalOpen(false)}
-          focusedProjectId={settingsProject.id}
-          initialConfig={settingsProject.config}
-          fallbackName={getProjectDisplayName(settingsProject)}
+          onClose={() => closeModal(MODAL.projectSettings)}
+          focusedProjectId={modalProject.id}
+          initialConfig={modalProject.config}
+          fallbackName={getProjectDisplayName(modalProject)}
           onSaveConfig={handleSaveProjectConfig}
         />
       ) : null}
-      {terminalPrefsOpen && terminalPrefs ? (
+      {modalName === MODAL.terminalPrefs && terminalPrefs ? (
         <TerminalPreferences
           prefs={terminalPrefs}
           onSave={saveTerminalPrefs}
-          onClose={() => setTerminalPrefsOpen(false)}
+          onClose={() => closeModal(MODAL.terminalPrefs)}
         />
       ) : null}
-      {themePickerOpen && appearance ? (
+      {modalName === MODAL.theme && appearance ? (
         <ThemePicker
           appearance={appearance}
           onChange={saveAppearance}
-          onClose={() => setThemePickerOpen(false)}
+          onClose={() => closeModal(MODAL.theme)}
         />
       ) : null}
-      {update && updateLater !== update.version ? (
+      {autoUpdate.update ? (
         <UpdateBanner
-          update={update}
-          status={updateStatus}
-          progress={updateProgress}
-          errorText={updateError}
-          onInstall={() => void installUpdate()}
-          onLater={() => setUpdateLater(update.version)}
+          update={autoUpdate.update}
+          status={autoUpdate.status}
+          progress={autoUpdate.progress}
+          errorText={autoUpdate.errorText}
+          onInstall={() => void autoUpdate.installUpdate()}
+          onLater={autoUpdate.postpone}
         />
       ) : null}
       <ToastStack toasts={toasts} />

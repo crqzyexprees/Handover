@@ -12,6 +12,17 @@ const client = axios.create({
   },
 })
 
+/** Error text from a failed request (`request()` below). */
+export function formatApiError(error) {
+  if (error == null) return 'Unknown error'
+  if (typeof error === 'string') return error
+  if (typeof error !== 'object') return 'Request failed'
+  if (typeof error.detail === 'string') return error.detail
+  if (error.message) return String(error.message)
+  if (error.httpStatus) return `Request failed (${error.httpStatus})`
+  return 'Request failed'
+}
+
 async function request(fn) {
   try {
     const data = await fn()

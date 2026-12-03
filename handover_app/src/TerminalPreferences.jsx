@@ -28,16 +28,9 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
-        <div className="mb-4 flex shrink-0 items-center justify-between">
-          <h2 className="text-base font-semibold text-ui-strong">Terminal Preferences</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded border border-ui-border px-2 py-0.5 text-xs text-ui-fg hover:bg-ui-hover"
-          >
-            Close
-          </button>
-        </div>
+        <h2 className="mb-4 shrink-0 text-base font-semibold text-ui-strong">
+          Terminal Preferences
+        </h2>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
           <p className="text-xs text-ui-muted">
@@ -102,12 +95,18 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
                 </span>
               </span>
             </label>
-            {ownConfig ? (
-              <p className="mt-2 rounded border border-ui-warn-border bg-ui-warn-bg p-2 text-[11px] text-ui-warn">
-                Anything in those files, such as an exported API key or token, becomes readable by
-                the programs running in the sandbox, including AI agents.
-              </p>
-            ) : null}
+            {/* Always shown, same text either way, so the dialog doesn't
+                jump when the box is ticked; it only turns into a warning. */}
+            <p
+              className={`mt-2 rounded border p-2 text-[11px] ${
+                ownConfig
+                  ? 'border-ui-warn-border bg-ui-warn-bg text-ui-warn'
+                  : 'border-ui-border text-ui-muted'
+              }`}
+            >
+              When on, anything in those files, such as an exported API key or token, becomes
+              readable by the programs running in the sandbox, including AI agents.
+            </p>
           </section>
 
           {errorText ? <p className="text-xs text-ui-error">{errorText}</p> : null}
@@ -117,7 +116,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-ui-border px-3 py-1 text-xs text-ui-fg hover:bg-ui-hover"
+            className="rounded border border-ui-border bg-ui-bg px-3 py-1.5 text-sm text-ui-fg hover:bg-ui-hover disabled:opacity-40"
           >
             Cancel
           </button>
@@ -125,7 +124,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
             type="button"
             disabled={isSaving}
             onClick={() => void handleSave()}
-            className="rounded border border-ui-border bg-ui-active px-3 py-1 text-xs font-medium text-ui-strong hover:bg-ui-hover disabled:opacity-50"
+            className="rounded border border-ui-border bg-ui-active px-3 py-1.5 text-sm font-medium text-ui-strong hover:bg-ui-hover disabled:opacity-50"
           >
             {isSaving ? 'Saving…' : 'Save'}
           </button>
