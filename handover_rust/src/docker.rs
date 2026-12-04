@@ -15,6 +15,7 @@ use bollard::Docker;
 use futures::StreamExt;
 use tempfile::TempDir;
 
+use crate::ai_tools::Proc;
 use crate::model::{ResourceStats, Shell};
 
 pub const INSTANCE_LABEL: &str = "handover.instance_id";
@@ -411,6 +412,42 @@ impl DockerRuntime {
             .ok()?
             .state?
             .paused
+    }
+
+    /// Every process in the container, as `docker top` lists them (host
+    /// pids, so parents outside the container show as missing). Empty if
+    /// it can't be listed.
+    pub async fn container_processes(&self, container_id: &str) -> Vec<Proc> {
+        let options = bollard::query_parameters::TopOptions {
+            ps_args: "-eo pid,ppid,args".to_string(),
+        };
+        let Ok(top) = self.docker.top_processes(container_id, Some(options)).await else {
+            return Vec::new();
+        };
+        let titles = top.titles.unwrap_or_default();
+        let column = |name: &str| titles.iter().position(|t| t.eq_ignore_ascii_case(name));
+        let (Some(pid), Some(ppid), Some(args)) = (
+            column("PID"),
+            column("PPID"),
+            column("COMMAND").or_else(|| column("ARGS")),
+        ) else {
+            return Vec::new();
+        };
+        top.processes
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|row| {
+                Some(Proc {
+                    pid: row.get(pid)?.trim().parse().ok()?,
+                    ppid: row.get(ppid).and_then(|p| p.trim().parse().ok()),
+                    argv: row
+                        .get(args)?
+                        .split_whitespace()
+                        .map(String::from)
+                        .collect(),
+                })
+            })
+            .collect()
     }
 
     pub async fn get_container_stats(&self, container_id: &str) -> ResourceStats {

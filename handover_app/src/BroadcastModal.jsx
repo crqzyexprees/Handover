@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react'
 import * as api from './api.js'
 import { useDialogKeys } from './useDialogKeys.js'
 import { instanceLabel } from './projectUtils.js'
+import { noAiToolWarning, withoutAiTool } from './aiTools.js'
 
 export default function BroadcastModal({
   open,
   projectId,
   instances,
   ptyConnections = {},
+  instanceTools = {},
   onClose,
 }) {
   const [prompt, setPrompt] = useState('')
@@ -31,6 +33,8 @@ export default function BroadcastModal({
 
   if (!open) return null
 
+  // Warns, never blocks: the user may mean to type into a shell.
+  const toolWarning = noAiToolWarning(withoutAiTool(instances, instanceTools))
   const trimmed = prompt.trim()
   const canSend = trimmed !== '' && projectId != null && !sending
 
@@ -79,6 +83,8 @@ export default function BroadcastModal({
           rows={4}
           className="mt-4 w-full resize-y rounded border border-ui-border bg-ui-bg px-2 py-1.5 text-sm text-ui-fg placeholder:text-ui-muted focus:border-ui-accent focus:outline-none"
         />
+
+        {toolWarning ? <p className="mt-3 text-xs text-ui-warn">{toolWarning}</p> : null}
 
         {disconnectedCount > 0 ? (
           <p className="mt-3 text-xs text-ui-warn">

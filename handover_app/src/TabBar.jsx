@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import InlineRename from './InlineRename.jsx'
+import ToolTag from './ToolTag.jsx'
 import { instanceAction, shortcutLabel, withShortcut } from './keymap.js'
 import { SHELLS, instanceLabel, shellAvailable } from './projectUtils.js'
 
@@ -40,6 +41,7 @@ export default function TabBar({
   focusedInstanceId,
   ptyConnections = {},
   terminalTitles = {},
+  instanceTools = {},
   onStartInstance,
   onFocusInstance,
   onRenameInstance,
@@ -122,7 +124,7 @@ export default function TabBar({
                 onClick={() => onFocusInstance(sid)}
                 onDoubleClick={() => setRenamingId(sid)}
                 title={tabTooltip(index, instances.length, terminalTitles[sid])}
-                className={`flex max-w-[200px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
+                className={`flex max-w-[260px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
                   selected
                     ? 'border-ui-accent text-ui-fg'
                     : 'border-transparent text-ui-fg'
@@ -143,6 +145,7 @@ export default function TabBar({
                 ) : (
                   <span className="truncate">{instanceLabel(instance, { kind: true })}</span>
                 )}
+                <ToolTag tool={instanceTools[sid]} />
               </button>
               <button
                 type="button"

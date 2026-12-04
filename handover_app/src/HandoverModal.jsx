@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useDialogKeys } from './useDialogKeys.js'
 import { instanceLabel } from './projectUtils.js'
+import { noAiToolWarning, withoutAiTool } from './aiTools.js'
 
 const METHOD_HELP = {
   git: 'Team checkpoint: commits code changes, then prompts the receiving terminal. Use when switching teams on the same repo. Requires only the receiving terminal to be connected.',
@@ -24,6 +25,7 @@ export default function HandoverModal({
   projectId,
   instances,
   ptyConnections = {},
+  instanceTools = {},
   defaultMethod = 'summary',
   onClose,
   onExecute,
@@ -76,6 +78,14 @@ export default function HandoverModal({
     }
     return null
   })()
+
+  // A Summary handoff prompts both terminals; Git only the receiving one.
+  // Warns, never blocks: the user may mean to type into a shell.
+  const prompted = instances.filter(
+    (i) => i.id === effectiveTo || (method === 'summary' && i.id === effectiveFrom),
+  )
+  const toolWarning =
+    effectiveFrom !== effectiveTo ? noAiToolWarning(withoutAiTool(prompted, instanceTools)) : ''
 
   const handleExecute = async () => {
     if (!canExecute) return
@@ -208,6 +218,8 @@ export default function HandoverModal({
             </label>
           </div>
         </fieldset>
+
+        {toolWarning ? <p className="mt-3 text-xs text-ui-warn">{toolWarning}</p> : null}
 
         {connectionWarning ? (
           <p className="mt-3 text-xs text-ui-warn">{connectionWarning}</p>

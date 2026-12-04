@@ -25,6 +25,7 @@ use tokio::sync::{Mutex, RwLock};
 use tracing::warn;
 use uuid::Uuid;
 
+use crate::ai_tools::Tool;
 use crate::appearance::{Appearance, APPEARANCE_KEY};
 use crate::local_config;
 use crate::model::{
@@ -35,7 +36,7 @@ use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
 use crate::shell::{PreferencesUpdate, TerminalPreferences, PREFERENCES_KEY};
 use crate::state::{self, unix_secs, Snapshot};
-use crate::stats_cache::StatsCache;
+use crate::ttl_cache::TtlCache;
 
 #[derive(Debug)]
 pub enum ProjectError {
@@ -154,7 +155,9 @@ pub struct Projects {
     sandboxes: Sandboxes,
     terminals: Arc<Terminals>,
     /// Recent stats per Instance, shared by everyone asking at once.
-    stats: StatsCache,
+    stats: TtlCache<ResourceStats>,
+    /// The AI Tool each Instance was running when last checked.
+    tools: TtlCache<Option<Tool>>,
 }
 
 impl Projects {
@@ -190,7 +193,8 @@ impl Projects {
             pause_lock: Mutex::new(()),
             sandboxes,
             terminals,
-            stats: StatsCache::default(),
+            stats: TtlCache::default(),
+            tools: TtlCache::default(),
         })
     }
 
@@ -715,6 +719,28 @@ impl Projects {
             .await
     }
 
+    /// The AI Tool or Model Server each open Instance is running (`None`
+    /// for neither), checked at most every couple of seconds.
+    pub async fn instance_tools(&self) -> Vec<(String, Option<Tool>)> {
+        let instances: Vec<Instance> = self
+            .inner
+            .read()
+            .await
+            .instances
+            .values()
+            .cloned()
+            .collect();
+        let ids: Vec<&str> = instances.iter().map(|i| i.id.as_str()).collect();
+        let shells = self.terminals.running_shells(&ids).await;
+        let tools = futures::future::join_all(instances.iter().map(|i| {
+            let pid = shells.get(&i.id).copied().flatten();
+            self.tools
+                .get(&i.id, move || self.sandboxes.for_instance(i).tool(i, pid))
+        }))
+        .await;
+        instances.into_iter().map(|i| i.id).zip(tools).collect()
+    }
+
     /// Each of the Project's Instances (oldest first), whether its shell is
     /// running, and what it is using.
     pub async fn resources(&self, project_id: &str) -> ProjectResult<Vec<InstanceResources>> {
@@ -838,7 +864,7 @@ mod tests {
         let state_file = dir.path().join("state.json");
         let projects = Projects::load(
             state_file.clone(),
-            Sandboxes::new(Arc::new(NativeSandbox), docker.clone()),
+            Sandboxes::new(Arc::new(NativeSandbox::default()), docker.clone()),
             Terminals::new(),
         )
         .await;
@@ -901,7 +927,10 @@ mod tests {
 
         let reloaded = Projects::load(
             f.state_file.clone(),
-            Sandboxes::new(Arc::new(NativeSandbox), Arc::new(FakeSandbox::default())),
+            Sandboxes::new(
+                Arc::new(NativeSandbox::default()),
+                Arc::new(FakeSandbox::default()),
+            ),
             Terminals::new(),
         )
         .await;

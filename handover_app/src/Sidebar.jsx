@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pickDirectory } from './platform.js'
 import { getFolderSettings } from './api.js'
 import InlineRename from './InlineRename.jsx'
+import ToolTag from './ToolTag.jsx'
 import { getProjectDisplayName, instanceLabel } from './projectUtils.js'
 import { actionFor, shortcutLabel, withShortcut } from './keymap.js'
 import { isDialogOpen, useDialogKeys } from './useDialogKeys.js'
@@ -141,6 +142,7 @@ export default function Sidebar({
   onSelectProject,
   onSelectInstance,
   onRenameInstance,
+  instanceTools = {},
   onAddProject,
   onCloseProject,
   onOpenSettings,
@@ -371,8 +373,9 @@ export default function Sidebar({
                                   className="flex-1 py-0 text-[13px]"
                                 />
                               ) : (
-                                <span className="min-w-0 truncate">{label}</span>
+                                <span className="min-w-0 flex-1 truncate">{label}</span>
                               )}
+                              <ToolTag tool={instanceTools[sid]} />
                             </button>
                           </li>
                         )

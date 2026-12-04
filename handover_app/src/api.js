@@ -178,6 +178,14 @@ export async function stopInstance(id) {
   })
 }
 
+/** `{ [instanceId]: { name, kind } | null }`: each open Instance's AI Tool or Model Server. */
+export async function getInstanceTools() {
+  return request(async () => {
+    const res = await client.get('/api/instances/tools')
+    return res.data
+  })
+}
+
 /** Sets an Instance Name (empty clears it); returns the renamed Instance. */
 export async function renameInstance(id, name) {
   return request(async () => {

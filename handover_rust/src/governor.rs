@@ -76,7 +76,7 @@ mod tests {
         let projects = Projects::load(
             dir.path().join("state.json"),
             Sandboxes::new(
-                Arc::new(NativeSandbox),
+                Arc::new(NativeSandbox::default()),
                 Arc::new(FakeSandbox {
                     container: Some("c".into()),
                     ..Default::default()

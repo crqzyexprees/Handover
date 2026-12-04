@@ -450,6 +450,18 @@ async fn rename_instance(
     Ok(Json(instance))
 }
 
+/// `{ instance id: { name, kind } | null }` for every open Instance.
+async fn instance_tools(State(ctx): State<ServerCtx>) -> Json<Value> {
+    let map: serde_json::Map<String, Value> = ctx
+        .projects
+        .instance_tools()
+        .await
+        .into_iter()
+        .map(|(id, tool)| (id, json!(tool)))
+        .collect();
+    Json(Value::Object(map))
+}
+
 async fn instance_stats(
     State(ctx): State<ServerCtx>,
     Path(instance_id): Path<String>,
@@ -784,6 +796,7 @@ pub fn app(ctx: ServerCtx, token: auth::AuthToken) -> Router {
         .route("/api/projects/{project_id}/resume", post(resume_project))
         .route("/api/projects/{project_id}/unload", post(unload_project))
         .route("/api/instances/start", post(start_instance))
+        .route("/api/instances/tools", get(instance_tools))
         .route("/api/instances/{instance_id}", delete(delete_instance))
         .route("/api/instances/{instance_id}/stats", get(instance_stats))
         .route("/api/instances/{instance_id}/name", put(rename_instance))
@@ -851,7 +864,7 @@ mod tests {
         let project_dir = dir.path().join("proj");
         std::fs::create_dir(&project_dir).unwrap();
         let docker = Arc::new(docker);
-        let sandboxes = Sandboxes::new(Arc::new(NativeSandbox), docker.clone());
+        let sandboxes = Sandboxes::new(Arc::new(NativeSandbox::default()), docker.clone());
         let terminals = Terminals::new();
         let projects =
             Projects::load(dir.path().join("state.json"), sandboxes, terminals.clone()).await;

@@ -15,9 +15,11 @@ use futures::FutureExt;
 use portable_pty::CommandBuilder;
 use tokio::sync::RwLock;
 
+use crate::ai_tools::{self, Proc, Tool};
 use crate::docker::{DockerRuntime, SANDBOX_ENV_FILE};
 use crate::model::{Instance, ResourceStats, SandboxMode, Shell};
 use crate::process_stats;
+use crate::ttl_cache::TtlCache;
 
 #[derive(Debug)]
 pub enum SandboxError {
@@ -71,6 +73,15 @@ pub trait Sandbox: Send + Sync {
         instance: &'a Instance,
         shell_pid: Option<u32>,
     ) -> BoxFuture<'a, ResourceStats>;
+    /// The AI Tool or Model Server the Instance is running, if any.
+    /// `shell_pid` is its running shell. Modes that can't tell say none.
+    fn tool<'a>(
+        &'a self,
+        _instance: &'a Instance,
+        _shell_pid: Option<u32>,
+    ) -> BoxFuture<'a, Option<Tool>> {
+        async { None }.boxed()
+    }
     /// The command the Instance's shell runs (`cwd`: the Project folder).
     fn shell_command(
         &self,
@@ -84,7 +95,11 @@ pub trait Sandbox: Send + Sync {
 // ── Native ─────────────────────────────────────────────────────────────────
 
 /// Runs directly on the host: nothing to provision, can't be frozen.
-pub struct NativeSandbox;
+#[derive(Default)]
+pub struct NativeSandbox {
+    /// The host's process list, shared by every native Instance's check.
+    host_processes: TtlCache<Arc<Vec<Proc>>>,
+}
 
 impl Sandbox for NativeSandbox {
     /// Nothing to prepare, but the chosen shell must be installed here.
@@ -127,6 +142,29 @@ impl Sandbox for NativeSandbox {
                 }
                 None => ResourceStats::default(),
             }
+        }
+        .boxed()
+    }
+
+    /// From the shell's process tree.
+    fn tool<'a>(
+        &'a self,
+        _instance: &'a Instance,
+        shell_pid: Option<u32>,
+    ) -> BoxFuture<'a, Option<Tool>> {
+        async move {
+            let pid = shell_pid?;
+            let procs = self
+                .host_processes
+                .get("host", || async {
+                    Arc::new(
+                        tokio::task::spawn_blocking(ai_tools::host_processes)
+                            .await
+                            .unwrap_or_default(),
+                    )
+                })
+                .await;
+            ai_tools::detect(&procs, &[pid])
         }
         .boxed()
     }
@@ -280,6 +318,20 @@ impl Sandbox for DockerSandbox {
                 (Ok(rt), Some(cid)) => rt.get_container_stats(cid).await,
                 _ => ResourceStats::default(),
             }
+        }
+        .boxed()
+    }
+
+    /// From the container's process list.
+    fn tool<'a>(
+        &'a self,
+        instance: &'a Instance,
+        _shell_pid: Option<u32>,
+    ) -> BoxFuture<'a, Option<Tool>> {
+        async move {
+            let rt = self.runtime().await.ok()?;
+            let procs = rt.container_processes(instance.container_id()?).await;
+            ai_tools::detect(&procs, &ai_tools::roots_of(&procs))
         }
         .boxed()
     }
@@ -482,7 +534,7 @@ mod tests {
 
     #[test]
     fn native_shell_gets_custom_env() {
-        let cmd = NativeSandbox
+        let cmd = NativeSandbox::default()
             .shell_command(&instance(SandboxMode::Native, None), None)
             .unwrap();
         assert_eq!(
@@ -493,7 +545,7 @@ mod tests {
 
     #[tokio::test]
     async fn native_cannot_be_suspended() {
-        let suspended = NativeSandbox
+        let suspended = NativeSandbox::default()
             .suspend(&instance(SandboxMode::Native, None))
             .await
             .unwrap();

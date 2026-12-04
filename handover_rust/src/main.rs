@@ -1,6 +1,7 @@
 // Handlers return `Result<_, Response>` (axum's idiom); the large Err is fine.
 #![allow(clippy::result_large_err)]
 
+mod ai_tools;
 mod appearance;
 mod auth;
 mod docker;
@@ -16,7 +17,7 @@ mod routes;
 mod sandbox;
 mod shell;
 mod state;
-mod stats_cache;
+mod ttl_cache;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -76,7 +77,7 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     let sandboxes = Sandboxes::new(
-        Arc::new(NativeSandbox),
+        Arc::new(NativeSandbox::default()),
         Arc::new(DockerSandbox::new(docker_slot.clone())),
     );
     let terminals = Terminals::new();

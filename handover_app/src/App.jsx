@@ -14,6 +14,7 @@ import {
 } from './projectStore.js'
 import { actionFor, instancePosition, withShortcut } from './keymap.js'
 import { isDialogOpen } from './useDialogKeys.js'
+import { focusActiveTerminal } from './terminalSession.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import HandoverModal from './HandoverModal.jsx'
 import HandoffHistoryPanel from './HandoffHistoryPanel.jsx'
@@ -31,6 +32,7 @@ import ToastStack from './ToastStack.jsx'
 import { useAppearance } from './useAppearance.js'
 import { useAutoUpdate } from './useAutoUpdate.js'
 import { useToasts } from './useToasts.js'
+import { useInstanceTools } from './useInstanceTools.js'
 
 /**
  * Dialogs, one at a time: `activeModal` is `{ name, projectId }` or null.
@@ -145,6 +147,7 @@ export default function App() {
     [store, focusedProjectId],
   )
   const allInstances = useMemo(() => listAllInstances(store), [store])
+  const instanceTools = useInstanceTools(allInstances.length > 0)
 
   const startInstanceForProject = useCallback(async (projectId, sandboxMode) => {
     if (projectId == null) {
@@ -311,13 +314,25 @@ export default function App() {
     )
   }, [pushToast, store.projects])
 
+  /**
+   * Moves to an Instance by keyboard. The one already shown still gets
+   * keyboard focus, which may have been on a button.
+   */
+  const goToInstance = useCallback(
+    (id) => {
+      if (!id) return
+      if (id === focusedInstanceId) focusActiveTerminal()
+      else void handleFocusInstance(id)
+    },
+    [focusedInstanceId, handleFocusInstance],
+  )
+
   /** What each `KEYMAP.app` shortcut does (`newProject` lives in the Sidebar). */
   const runAppAction = useCallback(
     (action) => {
       const position = instancePosition(action)
       if (position != null) {
-        const id = instanceIdAt(store, position)
-        if (id && id !== focusedInstanceId) void handleFocusInstance(id)
+        goToInstance(instanceIdAt(store, position))
         return true
       }
       switch (action) {
@@ -330,11 +345,9 @@ export default function App() {
         case 'toggleSidebar':
           setSidebarOpen((open) => !open)
           return true
-        case 'nextInstance': {
-          const id = nextInstanceId(store)
-          if (id && id !== focusedInstanceId) void handleFocusInstance(id)
+        case 'nextInstance':
+          goToInstance(nextInstanceId(store))
           return true
-        }
         case 'nextProject': {
           const project = nextProject(store)
           if (project && project.id !== focusedProjectId) void handleSelectProject(project.id)
@@ -347,7 +360,7 @@ export default function App() {
     [
       focusedInstanceId,
       focusedProjectId,
-      handleFocusInstance,
+      goToInstance,
       handleSelectProject,
       requestStopInstance,
       store,
@@ -432,6 +445,7 @@ export default function App() {
             focusedInstanceId={focusedInstanceId}
             onSelectProject={handleSelectProject}
             onSelectInstance={handleSidebarSelectInstance}
+            instanceTools={instanceTools}
             onRenameInstance={handleRenameInstance}
             onAddProject={handleAddProject}
             onCloseProject={requestCloseProject}
@@ -459,6 +473,7 @@ export default function App() {
           focusedInstanceId={focusedInstanceId}
           ptyConnections={ptyConnections}
           terminalTitles={terminalTitles}
+          instanceTools={instanceTools}
           onStartInstance={handleStartInstance}
           onFocusInstance={handleFocusInstance}
           onRenameInstance={handleRenameInstance}
@@ -511,6 +526,7 @@ export default function App() {
         projectId={modalProjectId}
         instances={modalProject?.instances ?? []}
         ptyConnections={ptyConnections}
+        instanceTools={instanceTools}
         defaultMethod={modalProject?.config.handoff_method}
         onClose={() => closeModal(MODAL.handover)}
         onExecute={handleExecuteHandover}
@@ -532,6 +548,7 @@ export default function App() {
         projectId={modalProjectId}
         instances={modalProject?.instances ?? []}
         ptyConnections={ptyConnections}
+        instanceTools={instanceTools}
         onClose={() => closeModal(MODAL.broadcast)}
       />
       {modalName === MODAL.projectSettings && modalProject ? (
