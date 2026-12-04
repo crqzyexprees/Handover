@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 /**
  * Open dialogs, newest last. While any is open, the app's shortcuts are
@@ -27,6 +27,23 @@ export function isDialogOpen() {
   return openDialogs.length > 0
 }
 
+/** Components that re-render when a dialog opens or the last one closes. */
+const listeners = new Set()
+
+function subscribe(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function notify() {
+  for (const listener of listeners) listener()
+}
+
+/** `isDialogOpen()`, as a hook that re-renders when it changes. */
+export function useDialogOpen() {
+  return useSyncExternalStore(subscribe, isDialogOpen, () => false)
+}
+
 function onKeyDown(event) {
   if (event.key !== 'Escape' || openDialogs.length === 0) return
   event.preventDefault()
@@ -50,9 +67,11 @@ export function useDialogKeys({ open = true, onCancel, cancelDisabled = false })
     if (!open) return
     if (openDialogs.length === 0) window.addEventListener('keydown', onKeyDown, true)
     openDialogs.push(ref)
+    notify()
     return () => {
       const at = openDialogs.indexOf(ref)
       if (at >= 0) openDialogs.splice(at, 1)
+      notify()
       if (openDialogs.length > 0) return
       window.removeEventListener('keydown', onKeyDown, true)
       // Back to the terminal (or whatever had focus), if it's still there.

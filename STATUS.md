@@ -1,6 +1,6 @@
 # Status
 
-Where Handover stands, so work can pick up later. Last updated 2026-12-03 (version 1.1.0).
+Where Handover stands, so work can pick up later. Last updated 2026-12-04 (version 1.1.0).
 
 ## Left to do
 
@@ -48,6 +48,11 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-03 (versi
 - Windows isn't supported (the backend is Unix-only). macOS isn't tested.
 
 ## Done
+
+### 2026-12-04
+
+- **Toasts no longer cover a dialog's buttons.** They never take clicks now, so one can't block what's under it, and while a dialog is open they move to the top centre, above its backdrop. Before, saving Project Settings and opening it again within 5 s could leave "Project settings saved" over the Save button, and a click on Save hit the toast (reproduced in Firefox at 760 px wide; the same check passes now). `useDialogOpen()` in `useDialogKeys.js` tells the toast stack when a dialog is open.
+- `npm audit fix`: cross-spawn 7.0.6 → 7.1.2 (Windows-only advisories in a dev dependency of eslint).
 
 ### 2026-12-03
 
