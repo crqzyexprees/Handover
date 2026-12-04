@@ -38,7 +38,7 @@ function handleZoom(term, delta) {
   }
 }
 
-/** What each `KEYMAP.terminal` shortcut does. */
+/** What each `KEYMAP.terminal` shortcut does; `find` is the view's (`onFind`). */
 const TERMINAL_ACTIONS = {
   copy: (session) => void copySelection(session.term),
   copySelection: (session) => void copySelection(session.term),
@@ -56,9 +56,10 @@ const TERMINAL_ACTIONS = {
 /**
  * @param {import('./terminalSession.js').TerminalSession} session
  * @param {HTMLElement} container
+ * @param {{ onFind?: () => void }} [handlers]  What the view does for its own shortcuts.
  * @returns {() => void}
  */
-export function attachTerminalShortcuts(session, container) {
+export function attachTerminalShortcuts(session, container, handlers = {}) {
   const term = session.term
   term.attachCustomKeyEventHandler((event) => {
     if (event.type !== 'keydown' || isModifierOnly(event)) {
@@ -69,7 +70,8 @@ export function attachTerminalShortcuts(session, container) {
       return true
     }
     event.preventDefault()
-    TERMINAL_ACTIONS[action](session)
+    if (action === 'find') handlers.onFind?.()
+    else TERMINAL_ACTIONS[action](session)
     return false
   })
 

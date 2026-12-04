@@ -4,6 +4,7 @@ import { hasNewOutOfMemoryKill, memoryStatus } from './memoryLimit.js'
 import './terminalSessionDeps.js'
 import { TerminalSession } from './terminalSession.js'
 import { attachTerminalShortcuts } from './terminalShortcuts.js'
+import FindBar from './FindBar.jsx'
 
 const STATS_POLL_MS = 5000
 /** Hidden Docker terminals are still checked, so an out-of-memory stop is noticed. */
@@ -38,6 +39,10 @@ export default function TerminalView({
   const onConnectionChangeRef = useRef(onConnectionChange)
   const [statsState, setStatsState] = useState(null)
   const [connectionStatus, setConnectionStatus] = useState('disconnected')
+  /** The live session, for the find bar (the ref is for effects and handlers). */
+  const [session, setSession] = useState(null)
+  /** Null while the find bar is closed; bumped by each Ctrl+Shift+F to refocus it. */
+  const [findRequest, setFindRequest] = useState(null)
 
   useEffect(() => {
     onConnectionChangeRef.current = onConnectionChange
@@ -63,7 +68,10 @@ export default function TerminalView({
     }
     report(session.status)
     const unsubscribe = session.onStatus(report)
-    const detachShortcuts = attachTerminalShortcuts(session, container)
+    const detachShortcuts = attachTerminalShortcuts(session, container, {
+      onFind: () => setFindRequest((n) => (n ?? 0) + 1),
+    })
+    setSession(session)
 
     const focusTimer = window.setTimeout(() => {
       if (isActiveRef.current) session.focus()
@@ -76,6 +84,7 @@ export default function TerminalView({
       session.dispose()
       onConnectionChangeRef.current?.(instanceId, 'disconnected')
       sessionRef.current = null
+      setSession(null)
     }
   }, [instanceId])
 
@@ -151,6 +160,16 @@ export default function TerminalView({
           }}
         >
           <div ref={containerRef} className="h-full min-h-0 min-w-0" />
+          {findRequest != null && session ? (
+            <FindBar
+              session={session}
+              focusRequest={findRequest}
+              onClose={() => {
+                setFindRequest(null)
+                sessionRef.current?.focus()
+              }}
+            />
+          ) : null}
           {isActive ? (
             <div className="pointer-events-none absolute right-2 bottom-2 z-10">
               <div className="flex items-center gap-1.5 rounded bg-ui-bg/80 px-2 py-1 text-[10px]">

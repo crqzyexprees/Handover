@@ -1,3 +1,5 @@
+import { isWebUrl } from './terminalLinks.js'
+
 /** Native folder picker (Tauri). */
 export async function pickDirectory() {
   if (!import.meta.env.TAURI_ENV_PLATFORM) {
@@ -45,4 +47,15 @@ export function getBackendWsUrl(path) {
   const sep = normalized.includes('?') ? '&' : '?'
   const token = encodeURIComponent(getBackendToken())
   return `ws://127.0.0.1:${getBackendPort()}${normalized}${sep}token=${token}`
+}
+
+/** Opens an http(s) URL in the user's browser (the opener plugin in the desktop app). */
+export async function openExternalUrl(url) {
+  if (!isWebUrl(url)) return
+  if (import.meta.env.TAURI_ENV_PLATFORM) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    await openUrl(url)
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
 }

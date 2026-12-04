@@ -34,6 +34,7 @@ export const KEYMAP = {
     copySelection: ['Ctrl+C'],
     paste: ['Ctrl+Shift+V', 'Shift+Insert'],
     selectAll: ['Ctrl+Shift+A'],
+    find: ['Ctrl+Shift+F'],
     zoomIn: ['Ctrl+Shift+=', 'Ctrl+Shift++'],
     zoomOut: ['Ctrl+Shift+-'],
     zoomReset: ['Ctrl+Shift+0'],

@@ -357,6 +357,38 @@ describe('TerminalSession resize', () => {
     expect(resizes(lastWs())).toEqual(['80x24'])
   })
 
+  it('find goes through the search addon, recounting when Match case changes', () => {
+    const { deps } = makeDeps()
+    const calls = []
+    const search = {
+      findNext: (q, o) => calls.push(['next', q, o.caseSensitive]) > 0,
+      findPrevious: (q, o) => calls.push(['previous', q, o.caseSensitive]) > 0,
+      clearDecorations: () => calls.push(['clear']),
+      onDidChangeResults: () => ({ dispose() {} }),
+    }
+    const createTerminal = deps.createTerminal
+    deps.createTerminal = () => ({ ...createTerminal(), search })
+    const session = new TerminalSession({ instanceId: 'a', container, deps })
+    expect(session.find('')).toBe(false)
+    session.find('apple')
+    session.find('apple', { backwards: true })
+    session.find('apple', { caseSensitive: true })
+    expect(calls).toEqual([
+      ['next', 'apple', false],
+      ['previous', 'apple', false],
+      ['clear'],
+      ['next', 'apple', true],
+    ])
+  })
+
+  it('find does nothing without a search addon', () => {
+    const { deps } = makeDeps()
+    const session = new TerminalSession({ instanceId: 'a', container, deps })
+    expect(session.find('x')).toBe(false)
+    expect(() => session.clearFind()).not.toThrow()
+    expect(typeof session.onFindResults(() => {})).toBe('function')
+  })
+
   it('does not shrink while its box has no size', () => {
     const { deps } = makeDeps()
     let fits = 0

@@ -19,6 +19,7 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-03 (versi
    - the "current setting" hint after picking a folder that already has `.handover/config.yml`;
    - the title bar;
    - the "Handoff Method" label in the Handover window (it opens only when a project has two terminals).
+   - Ctrl+click on a link in a terminal opening your browser (the browser version was tested; the desktop app's opener plugin wasn't clicked for real).
 
 3. **Confirm today's two fixes in the installed app:**
    - a bash terminal keeps a single prompt while you drag the window or toggle the sidebar;
@@ -50,6 +51,9 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-03 (versi
 
 ### 2026-12-03
 
+- **Find in a terminal: Ctrl+Shift+F.** Each terminal has its own find bar, which stays open when you switch away and back. Typing jumps to the first match and highlights them all in the Theme's yellow; Enter and Shift+Enter go to the next and previous; **Aa** matches case; a count shows "3 of 12" (or "No results"); Escape closes it and clears the highlights. Uses xterm's search addon, which keeps its old count when only Match case changes, so the terminal clears its highlights first.
+- **Links open on Ctrl+click.** Web addresses in terminal output, and the hidden links AI tools print (OSC 8), open in your browser on Ctrl+click; a plain click still selects text, and hovering one says "Ctrl+click to open". Only http and https open, so output can't make the app open a file. The desktop app opens them through Tauri's opener plugin, allowed http(s) URLs only. Before, plain addresses weren't links at all, and an OSC 8 link opened on a plain click after a browser `confirm()` prompt, which blocks the whole window.
+- Checked in Firefox: 18 checks of the find bar and links, including a `file://` link that must not open.
 - **Keyboard shortcuts** (all in one table, `keymap.js`, so they can be remapped later; each shows in its button's tooltip):
   - **Alt+1…8** jumps to that terminal, **Alt+9** to the last.
   - **Ctrl+Tab** moves to the next terminal in the project, looping round. **Ctrl+Shift+Tab** moves to the next project and lands on the terminal you last used there; a project with no terminals opens one in its Default Sandbox Mode, as a click does.

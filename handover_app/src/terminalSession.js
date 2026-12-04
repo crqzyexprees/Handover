@@ -13,6 +13,7 @@
  * dropped connection never restarts the running CLI. See handover_rust/src/pty.rs.
  */
 import { BUILTIN_THEMES, DEFAULT_THEME_ID } from './themes/builtinThemes.js'
+import { findDecorations } from './terminalFind.js'
 const CONTROL_PREFIX = '__handover_control__:'
 const REGISTRY_KEY = '__handover_terminal_sessions__'
 const MAX_AUTO_RECONNECTS = 5
@@ -38,6 +39,8 @@ export const TERMINAL_OPTIONS = {
   fontFamily: 'JetBrains Mono, Fira Code, monospace',
   rightClickSelectsWord: true,
   scrollback: 5000,
+  /** The search addon's match highlights use xterm's decorations, still marked proposed. */
+  allowProposedApi: true,
   /** Replaced by setTerminalTheme once the user's Theme is known. */
   theme: { ...BUILTIN_THEMES.find((t) => t.id === DEFAULT_THEME_ID).colors },
 }
@@ -76,7 +79,8 @@ export function disposeAllTerminalSessions() {
  * @typedef {'connecting' | 'connected' | 'disconnected'} ConnectionStatus
  *
  * @typedef {object} SessionDeps  Injected so tests can run without a browser.
- * @property {() => {term: any, fit: () => void}} createTerminal
+ * @property {() => {term: any, fit: () => void, search?: any}} createTerminal
+ *   `search`: xterm's search addon, if loaded.
  * @property {typeof WebSocket} WebSocket
  * @property {typeof ResizeObserver | null} ResizeObserver
  * @property {(path: string) => string} wsUrl
@@ -97,6 +101,10 @@ export class TerminalSession {
   #deps
   #term
   #fit
+  /** xterm's search addon, or null (tests). */
+  #search = null
+  /** Match case setting of the last find, or null after clearFind. */
+  #findCaseSensitive = null
   #ws = null
   #disposables = []
   #status = 'disconnected'
@@ -139,9 +147,10 @@ export class TerminalSession {
     registry().set(this.#instanceId, this)
 
     this.#container = container
-    const { term, fit } = this.#deps.createTerminal()
+    const { term, fit, search = null } = this.#deps.createTerminal()
     this.#term = term
     this.#fit = fit
+    this.#search = search
     container.replaceChildren?.()
     term.open(container)
 
@@ -187,6 +196,42 @@ export class TerminalSession {
   paste(text) {
     if (this.#disposed || typeof text !== 'string' || text.length === 0) return
     this.#term.paste(text)
+  }
+
+  /**
+   * Finds `query` in the output and scrolls to it: the next match, or the
+   * previous with `backwards`. Every match is highlighted. False if none.
+   */
+  find(query, { caseSensitive = false, backwards = false, incremental = false } = {}) {
+    if (this.#disposed || !this.#search || !query) return false
+    // The addon keeps its old highlights and count when only Match case
+    // changes; clearing them first makes it count again.
+    if (this.#findCaseSensitive != null && this.#findCaseSensitive !== caseSensitive) {
+      this.#search.clearDecorations()
+    }
+    this.#findCaseSensitive = caseSensitive
+    const options = { caseSensitive, incremental, decorations: findDecorations(TERMINAL_OPTIONS.theme) }
+    return backwards
+      ? this.#search.findPrevious(query, options)
+      : this.#search.findNext(query, options)
+  }
+
+  /** Removes find highlights and the selected match. */
+  clearFind() {
+    if (this.#disposed || !this.#search) return
+    this.#findCaseSensitive = null
+    this.#search.clearDecorations()
+    this.#term.clearSelection?.()
+  }
+
+  /**
+   * Subscribe to find results (`{ resultIndex, resultCount }`); returns an
+   * unsubscribe function.
+   */
+  onFindResults(listener) {
+    if (!this.#search) return () => {}
+    const subscription = this.#search.onDidChangeResults(listener)
+    return () => subscription.dispose()
   }
 
   /**
