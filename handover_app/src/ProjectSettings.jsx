@@ -1,3 +1,4 @@
+import { useDialogKeys } from './useDialogKeys.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as api from './api.js'
 import {
@@ -111,6 +112,7 @@ export default function ProjectSettings({
   // Why the latest settings couldn't be read (e.g. a mistake in the file);
   // shown at the top, where it is seen before the form.
   const [loadError, setLoadError] = useState('')
+  useDialogKeys({ open: isOpen, onCancel: onClose })
 
   const systemRamGb =
     typeof navigator !== 'undefined' && Number.isFinite(navigator.deviceMemory)
@@ -194,7 +196,11 @@ export default function ProjectSettings({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl"
+      >
         <h2 className="mb-4 shrink-0 text-base font-semibold text-ui-strong">Project Settings</h2>
 
         {loadError ? (

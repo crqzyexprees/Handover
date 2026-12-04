@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useDialogKeys } from './useDialogKeys.js'
 
 const METHOD_HELP = {
   git: 'Team checkpoint: commits code changes, then prompts the receiving terminal. Use when switching teams on the same repo. Requires only the receiving terminal to be connected.',
@@ -37,6 +38,7 @@ export default function HandoverModal({
   const [method, setMethod] = useState(initialMethod)
   const [taskDescription, setTaskDescription] = useState('')
   const [executing, setExecuting] = useState(false)
+  useDialogKeys({ open, onCancel: onClose, cancelDisabled: executing })
 
   if (!open) return null
 

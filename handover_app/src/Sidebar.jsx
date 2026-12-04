@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pickDirectory } from './platform.js'
 import { getFolderSettings } from './api.js'
 import { getProjectDisplayName, getTerminalSidebarLabel } from './projectUtils.js'
+import { actionFor, shortcutLabel, withShortcut } from './keymap.js'
+import { isDialogOpen, useDialogKeys } from './useDialogKeys.js'
 
 function IconButton({ title, onClick, disabled, children }) {
   return (
@@ -62,6 +64,7 @@ const MODE_CHOICES = [
 
 /** `suggested`: the Default Sandbox Mode from the folder's own settings file, if any. */
 function SandboxChoiceModal({ path, suggested, onChoose, onCancel }) {
+  useDialogKeys({ onCancel })
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
@@ -174,7 +177,7 @@ export default function Sidebar({
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+      if (!isDialogOpen() && actionFor('app', e) === 'newProject') {
         e.preventDefault()
         void openDirectoryPicker()
       }
@@ -208,7 +211,7 @@ export default function Sidebar({
     <>
     <aside className="box-border flex h-full w-[260px] flex-col bg-ui-sidebar text-[13px] text-ui-fg">
       <div className="flex shrink-0 items-center gap-0.5 px-2 pt-2 pb-1">
-        <IconButton title="Hide sidebar" onClick={onToggleSidebar}>
+        <IconButton title={withShortcut('Hide sidebar', 'toggleSidebar')} onClick={onToggleSidebar}>
           <PanelLeftIcon />
         </IconButton>
         <IconButton
@@ -241,7 +244,7 @@ export default function Sidebar({
             <NewProjectIcon />
           </span>
           <span className="min-w-0 flex-1 truncate">New Project</span>
-          <span className="shrink-0 text-[11px] text-ui-faint">Ctrl+N</span>
+          <span className="shrink-0 text-[11px] text-ui-faint">{shortcutLabel('newProject')}</span>
         </button>
       </div>
 
@@ -275,6 +278,7 @@ export default function Sidebar({
                   </button>
                   <button
                     type="button"
+                    title={`${shortcutLabel('nextProject')}: next project`}
                     onClick={() => {
                       if (pid === '') return
                       if (isCollapsed) toggleProjectCollapsed(pid)
@@ -313,7 +317,7 @@ export default function Sidebar({
                   </button>
                   <button
                     type="button"
-                    title="Unload project"
+                    title="Close project"
                     onClick={() => pid !== '' && onCloseProject(pid)}
                     className="flex size-5 shrink-0 items-center justify-center rounded text-[11px] text-ui-faint opacity-0 hover:bg-ui-hover hover:text-ui-fg group-hover:opacity-100"
                   >

@@ -1,5 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { instanceAction, shortcutLabel, withShortcut } from './keymap.js'
 import { SHELLS, shellAvailable, terminalKindLabel } from './projectUtils.js'
+
+/** The tab's tooltip: its Alt shortcut, and how to move on. */
+function tabTooltip(index, count) {
+  const action = instanceAction(index + 1) ?? (index === count - 1 ? 'lastInstance' : null)
+  const jump = action ? `${shortcutLabel(action)} · ` : ''
+  return `${jump}${shortcutLabel('nextInstance')}: next terminal`
+}
 
 function ConnectionDot({ status }) {
   const color =
@@ -29,6 +37,8 @@ export default function TabBar({
   onStartInstance,
   onFocusInstance,
   onStopInstance,
+  createMenuOpen = false,
+  onCreateMenuOpenChange,
   onOpenHandover,
   onOpenHandoffHistory,
   onOpenResources,
@@ -39,14 +49,48 @@ export default function TabBar({
   onOpenThemePicker,
   onCheckForUpdates,
 }) {
-  const [showCreateMenu, setShowCreateMenu] = useState(false)
+  const showCreateMenu = createMenuOpen && focusedProject != null
+  const setShowCreateMenu = (update) =>
+    onCreateMenuOpenChange?.(typeof update === 'function' ? update(createMenuOpen) : update)
+  const menuRef = useRef(null)
+  const plusRef = useRef(null)
+  const defaultModeRef = useRef(null)
 
   const instances = focusedProject?.instances ?? []
+  const defaultMode = focusedProject?.config.sandbox_mode === 'native' ? 'native' : 'docker'
+
+  // Open: focus the Default Sandbox Mode's button, so Enter opens one.
+  // Escape or a click elsewhere closes the menu.
+  useEffect(() => {
+    if (!showCreateMenu) return
+    const returnFocusTo = document.activeElement
+    defaultModeRef.current?.focus()
+    const close = (restoreFocus) => {
+      onCreateMenuOpenChange?.(false)
+      if (restoreFocus && returnFocusTo?.isConnected) returnFocusTo.focus?.()
+    }
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      close(true)
+    }
+    const onPointerDown = (event) => {
+      if (menuRef.current?.contains(event.target) || plusRef.current?.contains(event.target)) return
+      close(false)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [showCreateMenu, onCreateMenuOpenChange])
 
   const handleStart = async (sandboxMode) => {
     if (!focusedProject) return
-    await onStartInstance(sandboxMode)
     setShowCreateMenu(false)
+    await onStartInstance(sandboxMode)
   }
 
   return (
@@ -67,6 +111,7 @@ export default function TabBar({
               <button
                 type="button"
                 onClick={() => onFocusInstance(sid)}
+                title={tabTooltip(index, instances.length)}
                 className={`flex max-w-[200px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
                   selected
                     ? 'border-ui-accent text-ui-fg'
@@ -80,7 +125,7 @@ export default function TabBar({
               </button>
               <button
                 type="button"
-                title="Close terminal"
+                title={withShortcut('Close terminal', 'closeInstance')}
                 onClick={() => onStopInstance(sid)}
                 className="flex w-6 shrink-0 items-center justify-center text-[11px] text-ui-muted opacity-0 transition-opacity hover:bg-ui-hover hover:text-ui-fg group-hover:opacity-100"
               >
@@ -134,7 +179,8 @@ export default function TabBar({
         ) : null}
         <button
           type="button"
-          title="Add instance"
+          ref={plusRef}
+          title={withShortcut('New terminal', 'newInstance')}
           disabled={!focusedProject}
           onClick={() => setShowCreateMenu((v) => !v)}
           className="flex w-8 items-center justify-center rounded-sm border border-ui-border bg-ui-bg text-base leading-none text-ui-fg hover:bg-ui-hover disabled:cursor-not-allowed disabled:opacity-40"
@@ -142,7 +188,10 @@ export default function TabBar({
           +
         </button>
         {showCreateMenu ? (
-          <div className="absolute right-0 top-full z-50 mt-1 min-w-[190px] rounded-sm border border-ui-border bg-ui-bg p-2 shadow-xl">
+          <div
+            ref={menuRef}
+            className="absolute right-0 top-full z-50 mt-1 min-w-[190px] rounded-sm border border-ui-border bg-ui-bg p-2 shadow-xl"
+          >
             {terminalPrefs ? (
               <>
                 <div className="mb-1 text-[11px] font-medium text-ui-muted">Shell:</div>
@@ -210,15 +259,17 @@ export default function TabBar({
             <div className="flex flex-col gap-1">
               <button
                 type="button"
+                ref={defaultMode === 'docker' ? defaultModeRef : undefined}
                 onClick={() => void handleStart('docker')}
-                className="rounded-sm border border-ui-border px-2 py-1 text-left text-xs text-ui-fg hover:bg-ui-hover"
+                className="rounded-sm border border-ui-border px-2 py-1 text-left text-xs text-ui-fg outline-none hover:bg-ui-hover focus:border-ui-accent focus:bg-ui-hover"
               >
                 Sandboxed (Docker)
               </button>
               <button
                 type="button"
+                ref={defaultMode === 'native' ? defaultModeRef : undefined}
                 onClick={() => void handleStart('native')}
-                className="rounded-sm border border-ui-border px-2 py-1 text-left text-xs text-ui-fg hover:bg-ui-hover"
+                className="rounded-sm border border-ui-border px-2 py-1 text-left text-xs text-ui-fg outline-none hover:bg-ui-hover focus:border-ui-accent focus:bg-ui-hover"
               >
                 Native (Host)
               </button>

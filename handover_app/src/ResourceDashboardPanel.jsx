@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from './api.js'
+import { useDialogKeys } from './useDialogKeys.js'
 
 const POLL_MS = 5000
 
@@ -66,6 +67,7 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
   const [resources, setResources] = useState(null)
   const [loading, setLoading] = useState(false)
   const [errorText, setErrorText] = useState('')
+  useDialogKeys({ open, onCancel: onClose })
 
   const loadResources = useCallback(async () => {
     if (projectId == null) return

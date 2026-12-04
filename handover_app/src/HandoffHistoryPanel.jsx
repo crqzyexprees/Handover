@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from './api.js'
+import { useDialogKeys } from './useDialogKeys.js'
 
 function formatTimestamp(iso) {
   if (!iso) return 'Unknown time'
@@ -36,6 +37,7 @@ export default function HandoffHistoryPanel({
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [errorText, setErrorText] = useState('')
+  useDialogKeys({ open, onCancel: onClose })
 
   const [viewMode, setViewMode] = useState('preview')
   const [diffTab, setDiffTab] = useState('handoff')

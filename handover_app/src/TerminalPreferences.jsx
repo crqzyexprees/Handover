@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { SHELLS, preferenceChanges, shellAvailable } from './projectUtils.js'
+import { useDialogKeys } from './useDialogKeys.js'
 
 /**
  * The user's own Terminal Preferences (kept in the app, never in a project's
@@ -10,6 +11,7 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
   const [ownConfig, setOwnConfig] = useState(prefs.docker_shell_config)
   const [isSaving, setIsSaving] = useState(false)
   const [errorText, setErrorText] = useState('')
+  useDialogKeys({ onCancel: onClose })
 
   const handleSave = async () => {
     setIsSaving(true)
@@ -27,7 +29,11 @@ export default function TerminalPreferences({ prefs, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl"
+      >
         <h2 className="mb-4 shrink-0 text-base font-semibold text-ui-strong">
           Terminal Preferences
         </h2>

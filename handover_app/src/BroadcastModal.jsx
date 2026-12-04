@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import * as api from './api.js'
+import { useDialogKeys } from './useDialogKeys.js'
 
 export default function BroadcastModal({
   open,
@@ -12,6 +13,7 @@ export default function BroadcastModal({
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState(null)
   const [errorText, setErrorText] = useState('')
+  useDialogKeys({ open, onCancel: onClose, cancelDisabled: sending })
 
   const instanceList = useMemo(
     () => instances.map((instance, index) => ({ id: instance.id, label: `Terminal ${index + 1}` })),

@@ -1,3 +1,4 @@
+import { useDialogKeys } from './useDialogKeys.js'
 import { useRef, useState } from 'react'
 import { readClipboard } from './clipboard.js'
 import { SUPPORTED_FORMATS, THEME_FILE_ACCEPT, ThemeParseError, parseTheme } from './themes/parseTheme.js'
@@ -68,6 +69,7 @@ export default function ThemePicker({ appearance, onChange, onClose }) {
   const fileRef = useRef(null)
   const [errorText, setErrorText] = useState('')
   const [notice, setNotice] = useState('')
+  useDialogKeys({ onCancel: onClose })
   const themes = allThemes(appearance)
   const chosen = currentTheme(appearance)
   const builtin = themes.filter((t) => !t.imported)
@@ -133,7 +135,11 @@ export default function ThemePicker({ appearance, onChange, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-md border border-ui-border bg-ui-panel p-5 text-ui-fg shadow-2xl"
+      >
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 className="text-base font-semibold text-ui-strong">Theme</h2>
           <button

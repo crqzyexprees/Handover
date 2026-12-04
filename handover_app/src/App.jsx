@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as api from './api.js'
 import { formatApiError } from './api.js'
-import { getProjectDisplayName } from './projectUtils.js'
+import { getProjectDisplayName, terminalKindLabel } from './projectUtils.js'
 import {
   allInstances as listAllInstances,
   findProject,
   initialProjectState,
+  instanceIdAt,
+  nextInstanceId,
+  nextProject,
   projectActions,
   projectReducer,
 } from './projectStore.js'
+import { actionFor, instancePosition, withShortcut } from './keymap.js'
+import { isDialogOpen } from './useDialogKeys.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 import HandoverModal from './HandoverModal.jsx'
 import HandoffHistoryPanel from './HandoffHistoryPanel.jsx'
 import BroadcastModal from './BroadcastModal.jsx'
@@ -49,6 +55,9 @@ export default function App() {
   const autoUpdate = useAutoUpdate(pushToast)
   const [activeModal, setActiveModal] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [createMenuOpen, setCreateMenuOpen] = useState(false)
+  /** A close waiting for the user's yes: `{ kind: 'instance' | 'project', id }`. */
+  const [pendingClose, setPendingClose] = useState(null)
   const [ptyConnections, setPtyConnections] = useState({})
   const [terminalPrefs, setTerminalPrefs] = useState(null)
   const restoreToastShownRef = useRef(false)
@@ -215,6 +224,24 @@ export default function App() {
     [pushToast],
   )
 
+  /** Closing kills the shell and anything in it, so it always asks first. */
+  const requestStopInstance = useCallback((instanceId) => {
+    if (instanceId) setPendingClose({ kind: 'instance', id: instanceId })
+  }, [])
+
+  /** Asks first, unless the Project has no terminals to lose. */
+  const requestCloseProject = useCallback(
+    (projectId) => {
+      const project = findProject(store, projectId)
+      if (project && project.instances.length > 0) {
+        setPendingClose({ kind: 'project', id: projectId })
+      } else {
+        void handleCloseProject(projectId)
+      }
+    },
+    [handleCloseProject, store],
+  )
+
   const handleStopInstance = useCallback((instanceId) => {
     if (!instanceId) return
     dispatch(projectActions.instanceClosed(instanceId))
@@ -265,6 +292,108 @@ export default function App() {
     )
   }, [pushToast, store.projects])
 
+  /** What each `KEYMAP.app` shortcut does (`newProject` lives in the Sidebar). */
+  const runAppAction = useCallback(
+    (action) => {
+      const position = instancePosition(action)
+      if (position != null) {
+        const id = instanceIdAt(store, position)
+        if (id && id !== focusedInstanceId) void handleFocusInstance(id)
+        return true
+      }
+      switch (action) {
+        case 'newInstance':
+          if (focusedProjectId != null) setCreateMenuOpen(true)
+          return true
+        case 'closeInstance':
+          if (focusedInstanceId) requestStopInstance(focusedInstanceId)
+          return true
+        case 'toggleSidebar':
+          setSidebarOpen((open) => !open)
+          return true
+        case 'nextInstance': {
+          const id = nextInstanceId(store)
+          if (id && id !== focusedInstanceId) void handleFocusInstance(id)
+          return true
+        }
+        case 'nextProject': {
+          const project = nextProject(store)
+          if (project && project.id !== focusedProjectId) void handleSelectProject(project.id)
+          return true
+        }
+        default:
+          return false
+      }
+    },
+    [
+      focusedInstanceId,
+      focusedProjectId,
+      handleFocusInstance,
+      handleSelectProject,
+      requestStopInstance,
+      store,
+    ],
+  )
+
+  const runAppActionRef = useRef(runAppAction)
+  useEffect(() => {
+    runAppActionRef.current = runAppAction
+  }, [runAppAction])
+
+  // App shortcuts, caught before the terminal sees them. Off while a
+  // dialog is open.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (isDialogOpen()) return
+      const action = actionFor('app', event)
+      if (action == null || !runAppActionRef.current(action)) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
+
+  const confirmClose = useCallback(() => {
+    if (pendingClose?.kind === 'instance') handleStopInstance(pendingClose.id)
+    else if (pendingClose?.kind === 'project') void handleCloseProject(pendingClose.id)
+    setPendingClose(null)
+  }, [handleCloseProject, handleStopInstance, pendingClose])
+
+  /** The question for `pendingClose`, or null if what it names is gone. */
+  const closeQuestion = useMemo(() => {
+    if (pendingClose?.kind === 'instance') {
+      const project = store.projects.find((p) =>
+        p.instances.some((i) => i.id === pendingClose.id),
+      )
+      const index = project?.instances.findIndex((i) => i.id === pendingClose.id) ?? -1
+      if (index < 0) return null
+      const instance = project.instances[index]
+      const docker = instance.sandbox_mode === 'docker'
+      return {
+        title: `Close Terminal ${index + 1} · ${terminalKindLabel(instance)}?`,
+        message:
+          'Its shell and everything running in it stop, including any AI tool mid-task.' +
+          (docker ? ' Its Docker container is removed.' : ''),
+        confirmLabel: 'Close terminal',
+      }
+    }
+    if (pendingClose?.kind === 'project') {
+      const project = findProject(store, pendingClose.id)
+      if (!project) return null
+      const count = project.instances.length
+      return {
+        title: `Close ${getProjectDisplayName(project)}?`,
+        message:
+          `Its ${count === 1 ? 'terminal' : `${count} terminals`} close, and everything ` +
+          'running in them stops, including any AI tool mid-task. The project leaves ' +
+          'the sidebar; its folder and settings stay, so you can add it again.',
+        confirmLabel: 'Close project',
+      }
+    }
+    return null
+  }, [pendingClose, store])
+
   const modalName = activeModal?.name ?? null
   /** The Project a Project-wide dialog was opened for. */
   const modalProject = findProject(store, activeModal?.projectId)
@@ -286,7 +415,7 @@ export default function App() {
             onSelectProject={handleSelectProject}
             onSelectInstance={handleSidebarSelectInstance}
             onAddProject={handleAddProject}
-            onCloseProject={handleCloseProject}
+            onCloseProject={requestCloseProject}
             onOpenSettings={handleOpenProjectSettings}
             onToggleSidebar={() => setSidebarOpen((open) => !open)}
           />
@@ -296,7 +425,7 @@ export default function App() {
             {!sidebarOpen ? (
               <button
                 type="button"
-                title="Show projects sidebar"
+                title={withShortcut('Show projects sidebar', 'toggleSidebar')}
                 onClick={() => setSidebarOpen(true)}
                 className="flex h-10 w-8 shrink-0 items-center justify-center border-r border-b border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-hover hover:text-ui-fg"
               >
@@ -312,7 +441,9 @@ export default function App() {
           ptyConnections={ptyConnections}
           onStartInstance={handleStartInstance}
           onFocusInstance={handleFocusInstance}
-          onStopInstance={handleStopInstance}
+          onStopInstance={requestStopInstance}
+          createMenuOpen={createMenuOpen}
+          onCreateMenuOpenChange={setCreateMenuOpen}
           onOpenHandover={() => openModal(MODAL.handover, focusedProjectId)}
           onOpenHandoffHistory={() => openModal(MODAL.history, focusedProjectId)}
           onOpenResources={() => openModal(MODAL.resources, focusedProjectId)}
@@ -414,6 +545,15 @@ export default function App() {
           errorText={autoUpdate.errorText}
           onInstall={() => void autoUpdate.installUpdate()}
           onLater={autoUpdate.postpone}
+        />
+      ) : null}
+      {closeQuestion ? (
+        <ConfirmDialog
+          title={closeQuestion.title}
+          message={closeQuestion.message}
+          confirmLabel={closeQuestion.confirmLabel}
+          onConfirm={confirmClose}
+          onCancel={() => setPendingClose(null)}
         />
       ) : null}
       <ToastStack toasts={toasts} />

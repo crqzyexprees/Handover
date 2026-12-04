@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   allInstances,
   initialProjectState,
+  instanceIdAt,
+  nextInstanceId,
+  nextProject,
   projectActions as a,
   projectReducer,
 } from './projectStore.js'
@@ -130,5 +133,57 @@ describe('projectReducer', () => {
   it('lists every instance across projects', () => {
     const s = run(a.loaded([project('p1', ['i1']), project('p2', ['i2', 'i3'])]))
     expect(allInstances(s).map((i) => i.id)).toEqual(['i1', 'i2', 'i3'])
+  })
+
+  it('switching back to a project focuses the instance last used there', () => {
+    const s = run(
+      a.loaded([project('p1', ['i1', 'i2', 'i3']), project('p2', ['j1'])]),
+      a.projectFocused('p1'),
+      a.instanceFocused('i3'),
+      a.projectFocused('p2'),
+      a.projectFocused('p1'),
+    )
+    expect(s.focusedInstanceId).toBe('i3')
+  })
+
+  it('a last-used instance that closed falls back to the first', () => {
+    const s = run(
+      a.loaded([project('p1', ['i1', 'i2']), project('p2', ['j1'])]),
+      a.instanceFocused('i2'),
+      a.projectFocused('p2'),
+      a.instanceClosed('i2'),
+      a.projectFocused('p1'),
+    )
+    expect(s.focusedInstanceId).toBe('i1')
+  })
+})
+
+describe('keyboard navigation', () => {
+  const loaded = run(
+    a.loaded([project('p1', ['i1', 'i2', 'i3']), project('p2', []), project('p3', ['k1'])]),
+    a.instanceFocused('i2'),
+  )
+
+  it('next instance loops within the focused project', () => {
+    expect(nextInstanceId(loaded)).toBe('i3')
+    expect(nextInstanceId(projectReducer(loaded, a.instanceFocused('i3')))).toBe('i1')
+  })
+
+  it('next project loops through projects, empty ones included', () => {
+    expect(nextProject(loaded).id).toBe('p2')
+    expect(nextProject(projectReducer(loaded, a.projectFocused('p3'))).id).toBe('p1')
+  })
+
+  it('picks the nth instance, or the last for Infinity', () => {
+    expect(instanceIdAt(loaded, 1)).toBe('i1')
+    expect(instanceIdAt(loaded, Infinity)).toBe('i3')
+    expect(instanceIdAt(loaded, 5)).toBeNull()
+  })
+
+  it('has nothing to move to without a focused project', () => {
+    const empty = run(a.loaded([project('p1', ['i1'])]))
+    expect(nextInstanceId(empty)).toBeNull()
+    expect(instanceIdAt(empty, 1)).toBeNull()
+    expect(nextProject(empty).id).toBe('p1')
   })
 })

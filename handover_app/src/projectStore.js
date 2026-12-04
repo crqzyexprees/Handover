@@ -13,6 +13,8 @@ export const initialProjectState = {
   projects: [],
   focusedProjectId: null,
   focusedInstanceId: null,
+  /** Project id → the Instance last focused there, for switching back. */
+  lastInstanceIds: {},
 }
 
 export const projectActions = {
@@ -20,7 +22,7 @@ export const projectActions = {
   loaded: (projects) => ({ type: 'loaded', projects }),
   /** A Project created (or re-opened) by POST /api/projects. */
   projectAdded: (project) => ({ type: 'projectAdded', project }),
-  /** Focus a Project and its first Instance (if any). */
+  /** Focus a Project and the Instance last used there (else its first). */
   projectFocused: (projectId) => ({ type: 'projectFocused', projectId }),
   /**
    * A new Instance from POST /api/instances/start. It takes focus only if
@@ -50,6 +52,25 @@ function firstInstanceId(project) {
   return project?.instances[0]?.id ?? null
 }
 
+/** The Instance last focused in `project` if still open, else its first. */
+function lastUsedInstanceId(state, project) {
+  const last = state.lastInstanceIds?.[project.id]
+  return project.instances.some((i) => i.id === last) ? last : firstInstanceId(project)
+}
+
+/** Focuses an Instance of `projectId` and remembers it as that Project's last used. */
+function focusInstance(state, projectId, instanceId) {
+  return {
+    ...state,
+    focusedProjectId: projectId,
+    focusedInstanceId: instanceId,
+    lastInstanceIds:
+      instanceId == null
+        ? state.lastInstanceIds
+        : { ...state.lastInstanceIds, [projectId]: instanceId },
+  }
+}
+
 /** Keeps focus pointing at things that still exist. */
 function withValidFocus(state) {
   const project = findProject(state, state.focusedProjectId)
@@ -59,9 +80,7 @@ function withValidFocus(state) {
   const instanceStillOpen = project.instances.some(
     (i) => i.id === state.focusedInstanceId,
   )
-  return instanceStillOpen
-    ? state
-    : { ...state, focusedInstanceId: firstInstanceId(project) }
+  return instanceStillOpen ? state : focusInstance(state, project.id, firstInstanceId(project))
 }
 
 function updateProject(state, projectId, update) {
@@ -89,11 +108,7 @@ export function projectReducer(state, action) {
     case 'projectFocused': {
       const project = findProject(state, action.projectId)
       if (!project) return state
-      return {
-        ...state,
-        focusedProjectId: project.id,
-        focusedInstanceId: firstInstanceId(project),
-      }
+      return focusInstance(state, project.id, lastUsedInstanceId(state, project))
     }
 
     case 'instanceOpened': {
@@ -105,18 +120,14 @@ export function projectReducer(state, action) {
           : { ...p, instances: [...p.instances, instance] },
       )
       return state.focusedProjectId === instance.project_id
-        ? { ...next, focusedInstanceId: instance.id }
+        ? focusInstance(next, instance.project_id, instance.id)
         : next
     }
 
     case 'instanceFocused': {
       const project = projectOfInstance(state.projects, action.instanceId)
       if (!project) return state
-      return {
-        ...state,
-        focusedProjectId: project.id,
-        focusedInstanceId: action.instanceId,
-      }
+      return focusInstance(state, project.id, action.instanceId)
     }
 
     case 'instanceClosed': {
@@ -127,7 +138,7 @@ export function projectReducer(state, action) {
       const next = updateProject(state, project.id, (p) => ({ ...p, instances: remaining }))
       if (state.focusedInstanceId !== action.instanceId) return next
       const neighbour = remaining[index] ?? remaining[index - 1] ?? null
-      return { ...next, focusedInstanceId: neighbour?.id ?? null }
+      return focusInstance(next, project.id, neighbour?.id ?? null)
     }
 
     case 'projectClosed':
@@ -151,4 +162,28 @@ export function projectReducer(state, action) {
 /** Every open Instance across all Projects, in sidebar order. */
 export function allInstances(state) {
   return state.projects.flatMap((p) => p.instances)
+}
+
+/** The Project after the focused one in sidebar order, wrapping around. */
+export function nextProject(state) {
+  const { projects, focusedProjectId } = state
+  if (projects.length === 0) return null
+  const at = projects.findIndex((p) => p.id === focusedProjectId)
+  return projects[(at + 1) % projects.length]
+}
+
+/** The focused Project's Instance after the focused one, wrapping around. */
+export function nextInstanceId(state) {
+  const instances = findProject(state, state.focusedProjectId)?.instances ?? []
+  if (instances.length === 0) return null
+  const at = instances.findIndex((i) => i.id === state.focusedInstanceId)
+  return instances[(at + 1) % instances.length].id
+}
+
+/** The focused Project's Nth Instance (1-based; Infinity = the last), if open. */
+export function instanceIdAt(state, position) {
+  const instances = findProject(state, state.focusedProjectId)?.instances ?? []
+  if (instances.length === 0) return null
+  const index = position === Infinity ? instances.length - 1 : position - 1
+  return instances[index]?.id ?? null
 }

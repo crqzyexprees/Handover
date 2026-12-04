@@ -50,6 +50,14 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-03 (versi
 
 ### 2026-12-03
 
+- **Keyboard shortcuts** (all in one table, `keymap.js`, so they can be remapped later; each shows in its button's tooltip):
+  - **Alt+1…8** jumps to that terminal, **Alt+9** to the last.
+  - **Ctrl+Tab** moves to the next terminal in the project, looping round. **Ctrl+Shift+Tab** moves to the next project and lands on the terminal you last used there; a project with no terminals opens one in its Default Sandbox Mode, as a click does.
+  - **Ctrl+Shift+T** opens the **+** menu with the Default Sandbox Mode picked, so Enter opens a terminal. **Ctrl+Shift+W** closes the current terminal, after asking. **Ctrl+Shift+B** hides or shows the sidebar.
+  - While a dialog is open the shortcuts are off, and **Escape** cancels it (not while its Cancel is greyed out, as during a handover). Focus goes back to the terminal afterwards.
+  - The terminal's own keys (copy, paste, zoom…) moved into the same table. Ctrl+Shift+0 (reset zoom) works now; on a US keyboard it never matched before, because Shift turns the key into ")".
+- **Closing asks first.** The tab's × and Ctrl+Shift+W ask before closing a terminal, since that stops its shell and any AI tool in it. Closing a project asks too, unless it has no terminals. Cancel has focus, so a stray Enter keeps everything.
+- Checked in Firefox against a test backend: 32 checks of the keys, the menu, the confirmations, Escape in every dialog and where focus lands, with no console errors.
 - **Stats are measured once per 2 seconds per terminal** (`stats_cache.rs`). The status line, hidden Docker terminals and the Resources dialog used to each start their own measurement; now a result is reused for 2 s, and requests that arrive while one is being measured wait for it. Nothing measures in the background, since the backend keeps running after the app closes.
 - **Docker CPU % shows current use.** It asked Docker for a single sample, which has no earlier sample to compare with, so the figure was an average over the computer's uptime. Tested on a container using one full core: it read 0.4%, now 99%. A container that had just gone idle read 0.8%, now 0%.
 - **Tighter security.**
