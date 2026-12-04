@@ -10,6 +10,24 @@ const STATS_POLL_MS = 5000
 /** Hidden Docker terminals are still checked, so an out-of-memory stop is noticed. */
 const HIDDEN_STATS_POLL_MS = 15000
 
+/**
+ * Whether the user is typing in a text box (a terminal's name, the find
+ * box, a search field) or using a menu marked `data-keeps-focus`. A
+ * terminal coming on screen mustn't take focus from those: renaming a
+ * terminal by double-clicking switches to it first, and Ctrl+Shift+T can
+ * open the + menu just as the last new terminal appears.
+ */
+function typingElsewhere() {
+  const element = document.activeElement
+  if (!(element instanceof HTMLElement) || element.classList.contains('xterm-helper-textarea')) {
+    return false
+  }
+  return (
+    element.matches('input, textarea, select, [contenteditable="true"]') ||
+    element.closest('[data-keeps-focus]') != null
+  )
+}
+
 const STATUS_LABEL = {
   connecting: 'Connecting…',
   connected: 'Connected',
@@ -31,12 +49,14 @@ export default function TerminalView({
   sandboxMode,
   isActive = true,
   onConnectionChange,
+  onTitleChange,
   onOutOfMemory,
 }) {
   const containerRef = useRef(null)
   const sessionRef = useRef(null)
   const isActiveRef = useRef(isActive)
   const onConnectionChangeRef = useRef(onConnectionChange)
+  const onTitleChangeRef = useRef(onTitleChange)
   const [statsState, setStatsState] = useState(null)
   const [connectionStatus, setConnectionStatus] = useState('disconnected')
   /** The live session, for the find bar (the ref is for effects and handlers). */
@@ -46,7 +66,8 @@ export default function TerminalView({
 
   useEffect(() => {
     onConnectionChangeRef.current = onConnectionChange
-  }, [onConnectionChange])
+    onTitleChangeRef.current = onTitleChange
+  }, [onConnectionChange, onTitleChange])
 
   useEffect(() => {
     isActiveRef.current = isActive
@@ -68,19 +89,21 @@ export default function TerminalView({
     }
     report(session.status)
     const unsubscribe = session.onStatus(report)
+    const unsubscribeTitle = session.onTitle((title) => onTitleChangeRef.current?.(instanceId, title))
     const detachShortcuts = attachTerminalShortcuts(session, container, {
       onFind: () => setFindRequest((n) => (n ?? 0) + 1),
     })
     setSession(session)
 
     const focusTimer = window.setTimeout(() => {
-      if (isActiveRef.current) session.focus()
+      if (isActiveRef.current && !typingElsewhere()) session.focus()
     }, 50)
 
     return () => {
       window.clearTimeout(focusTimer)
       detachShortcuts()
       unsubscribe()
+      unsubscribeTitle()
       session.dispose()
       onConnectionChangeRef.current?.(instanceId, 'disconnected')
       sessionRef.current = null
@@ -92,7 +115,9 @@ export default function TerminalView({
   useEffect(() => {
     sessionRef.current?.setActive(isActive)
     if (!isActive) return
-    const timer = window.setTimeout(() => sessionRef.current?.focus(), 0)
+    const timer = window.setTimeout(() => {
+      if (!typingElsewhere()) sessionRef.current?.focus()
+    }, 0)
     return () => window.clearTimeout(timer)
   }, [isActive, instanceId])
 

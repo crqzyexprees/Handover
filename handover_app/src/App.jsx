@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as api from './api.js'
 import { formatApiError } from './api.js'
-import { getProjectDisplayName, terminalKindLabel } from './projectUtils.js'
+import { getProjectDisplayName, instanceLabel } from './projectUtils.js'
 import {
   allInstances as listAllInstances,
   findProject,
@@ -59,6 +59,8 @@ export default function App() {
   /** A close waiting for the user's yes: `{ kind: 'instance' | 'project', id }`. */
   const [pendingClose, setPendingClose] = useState(null)
   const [ptyConnections, setPtyConnections] = useState({})
+  /** Instance id → its live Terminal Title (shown as the tab's tooltip). */
+  const [terminalTitles, setTerminalTitles] = useState({})
   const [terminalPrefs, setTerminalPrefs] = useState(null)
   const restoreToastShownRef = useRef(false)
 
@@ -76,6 +78,10 @@ export default function App() {
       if (prev[instanceId] === status) return prev
       return { ...prev, [instanceId]: status }
     })
+  }, [])
+
+  const handleTitleChange = useCallback((instanceId, title) => {
+    setTerminalTitles((prev) => (prev[instanceId] === title ? prev : { ...prev, [instanceId]: title }))
   }, [])
 
   /** Reloads every Project; returns the list, or null on failure. */
@@ -196,6 +202,19 @@ export default function App() {
     dispatch(projectActions.instanceFocused(id))
   }, [pushToast])
 
+  /** Sets an Instance Name; empty goes back to "Terminal N". */
+  const handleRenameInstance = useCallback(
+    async (instanceId, name) => {
+      const { data, error } = await api.renameInstance(instanceId, name)
+      if (error) {
+        pushToast(`Could not rename terminal: ${formatApiError(error)}`, 'error')
+        return
+      }
+      dispatch(projectActions.instanceRenamed(data))
+    },
+    [pushToast],
+  )
+
   const handleSidebarSelectInstance = useCallback(
     async (projectId, instanceId) => {
       if (focusedProjectId !== projectId) {
@@ -280,8 +299,8 @@ export default function App() {
   /** A program in a Docker terminal was stopped for exceeding its Memory Limit. */
   const handleOutOfMemory = useCallback((instanceId, stats) => {
     const project = store.projects.find((p) => p.instances.some((i) => i.id === instanceId))
-    const index = project?.instances.findIndex((i) => i.id === instanceId) ?? -1
-    const terminal = index >= 0 ? `Terminal ${index + 1} (Docker)` : 'A Docker terminal'
+    const instance = project?.instances.find((i) => i.id === instanceId)
+    const terminal = instance ? `${instanceLabel(instance)} (Docker)` : 'A Docker terminal'
     const where = project ? ` in ${getProjectDisplayName(project)}` : ''
     const limit = stats.mem_limit_mb > 0 ? ` of ${stats.mem_limit_mb} MB` : ''
     pushToast(
@@ -366,12 +385,11 @@ export default function App() {
       const project = store.projects.find((p) =>
         p.instances.some((i) => i.id === pendingClose.id),
       )
-      const index = project?.instances.findIndex((i) => i.id === pendingClose.id) ?? -1
-      if (index < 0) return null
-      const instance = project.instances[index]
+      const instance = project?.instances.find((i) => i.id === pendingClose.id)
+      if (!instance) return null
       const docker = instance.sandbox_mode === 'docker'
       return {
-        title: `Close Terminal ${index + 1} · ${terminalKindLabel(instance)}?`,
+        title: `Close ${instanceLabel(instance, { kind: true })}?`,
         message:
           'Its shell and everything running in it stop, including any AI tool mid-task.' +
           (docker ? ' Its Docker container is removed.' : ''),
@@ -414,6 +432,7 @@ export default function App() {
             focusedInstanceId={focusedInstanceId}
             onSelectProject={handleSelectProject}
             onSelectInstance={handleSidebarSelectInstance}
+            onRenameInstance={handleRenameInstance}
             onAddProject={handleAddProject}
             onCloseProject={requestCloseProject}
             onOpenSettings={handleOpenProjectSettings}
@@ -439,8 +458,10 @@ export default function App() {
           focusedProject={focusedProject}
           focusedInstanceId={focusedInstanceId}
           ptyConnections={ptyConnections}
+          terminalTitles={terminalTitles}
           onStartInstance={handleStartInstance}
           onFocusInstance={handleFocusInstance}
+          onRenameInstance={handleRenameInstance}
           onStopInstance={requestStopInstance}
           createMenuOpen={createMenuOpen}
           onCreateMenuOpenChange={setCreateMenuOpen}
@@ -477,6 +498,7 @@ export default function App() {
               sandboxMode={instance.sandbox_mode}
               isActive={instance.id === focusedInstanceId}
               onConnectionChange={handlePtyConnectionChange}
+              onTitleChange={handleTitleChange}
               onOutOfMemory={handleOutOfMemory}
             />
           ))}

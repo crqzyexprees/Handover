@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  getTerminalSidebarLabel,
+  instanceLabel,
   preferenceChanges,
   shellAvailable,
   terminalKindLabel,
@@ -9,9 +9,13 @@ import {
 describe('terminal labels', () => {
   it('name where a terminal runs and its shell', () => {
     expect(terminalKindLabel({ sandbox_mode: 'docker', shell: 'zsh' })).toBe('Docker · zsh')
-    expect(getTerminalSidebarLabel({ sandbox_mode: 'native', shell: 'bash' }, 1)).toBe(
-      'Terminal 2 (Native · bash)',
-    )
+  })
+
+  it('use the Instance Name, else the Instance Number', () => {
+    const unnamed = { number: 3, name: null, sandbox_mode: 'native', shell: 'bash' }
+    expect(instanceLabel(unnamed)).toBe('Terminal 3')
+    expect(instanceLabel(unnamed, { kind: true })).toBe('Terminal 3 · Native · bash')
+    expect(instanceLabel({ ...unnamed, name: 'api' }, { kind: true })).toBe('api')
   })
 
   it('leave out the shell when an older backend sent none', () => {

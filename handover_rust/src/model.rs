@@ -103,12 +103,34 @@ pub struct Instance {
     /// A Docker Instance started with the user's own Shell Config.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub own_shell_config: bool,
+    /// Its Instance Number: counted within its Project and kept until it
+    /// closes, so closing Terminal 1 leaves Terminal 2 as Terminal 2.
+    #[serde(default)]
+    pub number: u32,
+    /// Its Instance Name, if the user gave it one.
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 impl Instance {
     pub fn container_id(&self) -> Option<&str> {
         self.container_id.as_deref().filter(|s| !s.is_empty())
     }
+}
+
+/// The longest Instance Name, in characters.
+pub const MAX_INSTANCE_NAME_CHARS: usize = 40;
+
+/// An Instance Name as the user typed it: trimmed, and empty means none.
+/// Err (the message to show) if it is too long.
+pub fn instance_name(raw: Option<&str>) -> Result<Option<String>, String> {
+    let trimmed = raw.unwrap_or("").trim();
+    if trimmed.chars().count() > MAX_INSTANCE_NAME_CHARS {
+        return Err(format!(
+            "A terminal name can be at most {MAX_INSTANCE_NAME_CHARS} characters"
+        ));
+    }
+    Ok((!trimmed.is_empty()).then(|| trimmed.to_string()))
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -257,11 +279,23 @@ mod tests {
             opened_at: 1.5,
             shell: Shell::Zsh,
             own_shell_config: false,
+            number: 2,
+            name: None,
         };
         assert_eq!(
             json!(native),
-            json!({ "id": "i", "project_id": "p", "sandbox_mode": "native", "container_id": null, "opened_at": 1.5, "shell": "zsh" })
+            json!({ "id": "i", "project_id": "p", "sandbox_mode": "native", "container_id": null, "opened_at": 1.5, "shell": "zsh", "number": 2, "name": null })
         );
+    }
+
+    #[test]
+    fn instance_names_are_trimmed_and_limited() {
+        assert_eq!(instance_name(Some("  api  ")), Ok(Some("api".into())));
+        assert_eq!(instance_name(Some("   ")), Ok(None));
+        assert_eq!(instance_name(None), Ok(None));
+        let forty = "é".repeat(40);
+        assert_eq!(instance_name(Some(&forty)), Ok(Some(forty.clone())));
+        assert!(instance_name(Some(&format!("{forty}x"))).is_err());
     }
 
     #[test]

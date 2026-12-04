@@ -68,6 +68,16 @@ export function getTerminalSession(instanceId) {
   return registry().get(String(instanceId ?? '')) ?? null
 }
 
+/** Focuses the terminal on screen, if there is one. */
+export function focusActiveTerminal() {
+  for (const session of registry().values()) {
+    if (session.active) {
+      session.focus()
+      return
+    }
+  }
+}
+
 /** Dispose every live session (HMR / app teardown). */
 export function disposeAllTerminalSessions() {
   for (const session of [...registry().values()]) {
@@ -172,6 +182,11 @@ export class TerminalSession {
     return this.#instanceId
   }
 
+  /** Whether this terminal is the one on screen. */
+  get active() {
+    return this.#active
+  }
+
   /** The underlying xterm instance (for shortcuts / selection). */
   get term() {
     return this.#term
@@ -180,6 +195,15 @@ export class TerminalSession {
   /** @returns {ConnectionStatus} */
   get status() {
     return this.#status
+  }
+
+  /**
+   * Subscribe to the Terminal Title, what the running program calls itself
+   * (set with an OSC 0/2 sequence); returns an unsubscribe function.
+   */
+  onTitle(listener) {
+    const subscription = this.#term.onTitleChange?.(listener)
+    return () => subscription?.dispose()
   }
 
   /** Subscribe to status changes; returns an unsubscribe function. */

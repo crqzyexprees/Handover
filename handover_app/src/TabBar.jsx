@@ -1,12 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import InlineRename from './InlineRename.jsx'
 import { instanceAction, shortcutLabel, withShortcut } from './keymap.js'
-import { SHELLS, shellAvailable, terminalKindLabel } from './projectUtils.js'
+import { SHELLS, instanceLabel, shellAvailable } from './projectUtils.js'
 
-/** The tab's tooltip: its Alt shortcut, and how to move on. */
-function tabTooltip(index, count) {
+/**
+ * The tab's tooltip: the live Terminal Title (if the program set one), its
+ * Alt shortcut and how to move on, and how to rename.
+ */
+function tabTooltip(index, count, terminalTitle) {
   const action = instanceAction(index + 1) ?? (index === count - 1 ? 'lastInstance' : null)
   const jump = action ? `${shortcutLabel(action)} · ` : ''
-  return `${jump}${shortcutLabel('nextInstance')}: next terminal`
+  const keys = `${jump}${shortcutLabel('nextInstance')}: next terminal · Double-click to rename`
+  return terminalTitle ? `${terminalTitle}\n${keys}` : keys
 }
 
 function ConnectionDot({ status }) {
@@ -34,8 +39,10 @@ export default function TabBar({
   focusedProject,
   focusedInstanceId,
   ptyConnections = {},
+  terminalTitles = {},
   onStartInstance,
   onFocusInstance,
+  onRenameInstance,
   onStopInstance,
   createMenuOpen = false,
   onCreateMenuOpenChange,
@@ -49,6 +56,8 @@ export default function TabBar({
   onOpenThemePicker,
   onCheckForUpdates,
 }) {
+  /** The tab whose name is being edited. */
+  const [renamingId, setRenamingId] = useState(null)
   const showCreateMenu = createMenuOpen && focusedProject != null
   const setShowCreateMenu = (update) =>
     onCreateMenuOpenChange?.(typeof update === 'function' ? update(createMenuOpen) : update)
@@ -111,7 +120,8 @@ export default function TabBar({
               <button
                 type="button"
                 onClick={() => onFocusInstance(sid)}
-                title={tabTooltip(index, instances.length)}
+                onDoubleClick={() => setRenamingId(sid)}
+                title={tabTooltip(index, instances.length, terminalTitles[sid])}
                 className={`flex max-w-[200px] min-w-0 items-center gap-1.5 border-b px-2 py-1 text-left font-medium ${
                   selected
                     ? 'border-ui-accent text-ui-fg'
@@ -119,9 +129,20 @@ export default function TabBar({
                 }`}
               >
                 <ConnectionDot status={connStatus} />
-                <span className="truncate">{`Terminal ${index + 1} · ${terminalKindLabel(
-                  instance,
-                )}`}</span>
+                {renamingId === sid ? (
+                  <InlineRename
+                    name={instance.name}
+                    placeholder={instanceLabel({ ...instance, name: null })}
+                    onSave={(name) => {
+                      setRenamingId(null)
+                      onRenameInstance?.(sid, name)
+                    }}
+                    onCancel={() => setRenamingId(null)}
+                    className="w-36 py-0 text-xs font-medium"
+                  />
+                ) : (
+                  <span className="truncate">{instanceLabel(instance, { kind: true })}</span>
+                )}
               </button>
               <button
                 type="button"
@@ -190,6 +211,7 @@ export default function TabBar({
         {showCreateMenu ? (
           <div
             ref={menuRef}
+            data-keeps-focus
             className="absolute right-0 top-full z-50 mt-1 min-w-[190px] rounded-sm border border-ui-border bg-ui-bg p-2 shadow-xl"
           >
             {terminalPrefs ? (

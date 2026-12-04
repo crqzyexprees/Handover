@@ -36,6 +36,8 @@ export const projectActions = {
   instanceClosed: (instanceId) => ({ type: 'instanceClosed', instanceId }),
   /** A Project unloaded; focus clears if it was focused. */
   projectClosed: (projectId) => ({ type: 'projectClosed', projectId }),
+  /** An Instance renamed by PUT /api/instances/{id}/name (the backend's copy). */
+  instanceRenamed: (instance) => ({ type: 'instanceRenamed', instance }),
   /** Config returned by PUT /api/projects/{id}/config. */
   configSaved: (projectId, config) => ({ type: 'configSaved', projectId, config }),
 }
@@ -83,6 +85,21 @@ function withValidFocus(state) {
   return instanceStillOpen ? state : focusInstance(state, project.id, firstInstanceId(project))
 }
 
+/**
+ * Fills in Instance Numbers an older backend (which outlives app updates)
+ * didn't send: each missing one takes one more than the highest so far.
+ */
+function withNumbers(instances) {
+  let highest = Math.max(0, ...instances.map((i) => i.number ?? 0))
+  if (instances.every((i) => i.number)) return instances
+  return instances.map((i) => (i.number ? i : { ...i, number: ++highest }))
+}
+
+function withInstanceNumbers(project) {
+  const instances = withNumbers(project.instances)
+  return instances === project.instances ? project : { ...project, instances }
+}
+
 function updateProject(state, projectId, update) {
   return {
     ...state,
@@ -93,15 +110,17 @@ function updateProject(state, projectId, update) {
 export function projectReducer(state, action) {
   switch (action.type) {
     case 'loaded':
-      return withValidFocus({ ...state, projects: action.projects })
+      return withValidFocus({ ...state, projects: action.projects.map(withInstanceNumbers) })
 
     case 'projectAdded': {
       const exists = state.projects.some((p) => p.id === action.project.id)
       return {
         ...state,
         projects: exists
-          ? state.projects.map((p) => (p.id === action.project.id ? action.project : p))
-          : [...state.projects, action.project],
+          ? state.projects.map((p) =>
+              p.id === action.project.id ? withInstanceNumbers(action.project) : p,
+            )
+          : [...state.projects, withInstanceNumbers(action.project)],
       }
     }
 
@@ -117,7 +136,7 @@ export function projectReducer(state, action) {
       const next = updateProject(state, instance.project_id, (p) =>
         p.instances.some((i) => i.id === instance.id)
           ? p
-          : { ...p, instances: [...p.instances, instance] },
+          : { ...p, instances: withNumbers([...p.instances, instance]) },
       )
       return state.focusedProjectId === instance.project_id
         ? focusInstance(next, instance.project_id, instance.id)
@@ -139,6 +158,16 @@ export function projectReducer(state, action) {
       if (state.focusedInstanceId !== action.instanceId) return next
       const neighbour = remaining[index] ?? remaining[index - 1] ?? null
       return focusInstance(next, project.id, neighbour?.id ?? null)
+    }
+
+    case 'instanceRenamed': {
+      const { instance } = action
+      return updateProject(state, instance.project_id, (p) => ({
+        ...p,
+        instances: p.instances.map((i) =>
+          i.id === instance.id ? { ...i, name: instance.name ?? null } : i,
+        ),
+      }))
     }
 
     case 'projectClosed':

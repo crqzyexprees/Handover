@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from './api.js'
 import { useDialogKeys } from './useDialogKeys.js'
+import { instanceLabel } from './projectUtils.js'
+
+/** A row's terminal, labelled as everywhere else (older backends sent `label`). */
+function rowLabel(row) {
+  if (row.number == null) return row.label ?? row.instance_id
+  return instanceLabel(row, { kind: true })
+}
 
 const POLL_MS = 5000
 
@@ -181,7 +188,7 @@ export default function ResourceDashboardPanel({ open, projectId, onClose }) {
                           key={row.instance_id}
                           className="border-b border-ui-border/60 last:border-0"
                         >
-                          <td className="py-2 pr-3">{row.label ?? row.instance_id}</td>
+                          <td className="py-2 pr-3">{rowLabel(row)}</td>
                           <td className="py-2 pr-3 capitalize">
                             {row.sandbox_mode ?? '—'}
                           </td>

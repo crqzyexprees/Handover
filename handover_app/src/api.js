@@ -178,6 +178,14 @@ export async function stopInstance(id) {
   })
 }
 
+/** Sets an Instance Name (empty clears it); returns the renamed Instance. */
+export async function renameInstance(id, name) {
+  return request(async () => {
+    const res = await client.put(`/api/instances/${encodeURIComponent(id)}/name`, { name })
+    return res.data
+  })
+}
+
 export async function focusInstance(id) {
   return request(async () => {
     const res = await client.post(`/api/instances/${encodeURIComponent(id)}/focus`)

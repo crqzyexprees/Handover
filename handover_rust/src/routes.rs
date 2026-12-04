@@ -9,7 +9,7 @@ use std::time::Instant;
 use axum::extract::{Path, Query, State, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -110,6 +110,7 @@ fn project_err(e: ProjectError) -> Response {
         ProjectError::InvalidSettings(message) => {
             api_err(StatusCode::UNPROCESSABLE_ENTITY, message)
         }
+        ProjectError::InvalidInput(message) => api_err(StatusCode::BAD_REQUEST, message),
         ProjectError::Storage(_) => api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
@@ -176,6 +177,12 @@ struct InstanceStart {
     project_id: String,
     /// An explicit choice (the Native / Docker button) over the config's mode.
     sandbox_mode: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct InstanceNameBody {
+    /// Empty or null removes the name.
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -428,6 +435,19 @@ async fn delete_instance(
 ) -> Json<Value> {
     ctx.projects.close_instance(&instance_id).await;
     Json(json!({ "status": "ok" }))
+}
+
+async fn rename_instance(
+    State(ctx): State<ServerCtx>,
+    Path(instance_id): Path<String>,
+    Json(body): Json<InstanceNameBody>,
+) -> Result<Json<Instance>, Response> {
+    let instance = ctx
+        .projects
+        .rename_instance(&instance_id, body.name.as_deref())
+        .await
+        .map_err(project_err)?;
+    Ok(Json(instance))
 }
 
 async fn instance_stats(
@@ -687,11 +707,12 @@ async fn project_resources(
         .await
         .map_err(project_err)?
         .into_iter()
-        .enumerate()
-        .map(|(index, r)| {
+        .map(|r| {
             json!({
                 "instance_id": r.instance.id,
-                "label": format!("Terminal {}", index + 1),
+                "number": r.instance.number,
+                "name": r.instance.name,
+                "shell": r.instance.shell,
                 "sandbox_mode": r.instance.sandbox_mode,
                 // True while the shell is running, attached window or not.
                 "connected": r.shell_running,
@@ -765,6 +786,7 @@ pub fn app(ctx: ServerCtx, token: auth::AuthToken) -> Router {
         .route("/api/instances/start", post(start_instance))
         .route("/api/instances/{instance_id}", delete(delete_instance))
         .route("/api/instances/{instance_id}/stats", get(instance_stats))
+        .route("/api/instances/{instance_id}/name", put(rename_instance))
         .route("/api/instances/{instance_id}/focus", post(focus_instance))
         .route("/api/handoff", post(execute_handoff))
         .route(
@@ -1227,6 +1249,74 @@ mod tests {
             .map(|i| i["id"].as_str().unwrap())
             .collect();
         assert_eq!(listed, opened);
+    }
+
+    #[tokio::test]
+    async fn instance_numbers_stay_put_and_reuse_only_above_the_highest() {
+        let h = harness(FakeSandbox::default()).await;
+        let pid = h.create_project().await;
+        let open = || async {
+            let (_, inst) = h
+                .call(
+                    "POST",
+                    "/api/instances/start",
+                    json!({ "project_id": pid, "sandbox_mode": "native" }),
+                )
+                .await;
+            (
+                inst["id"].as_str().unwrap().to_string(),
+                inst["number"].as_u64().unwrap(),
+            )
+        };
+        let (first, n1) = open().await;
+        let (_, n2) = open().await;
+        assert_eq!((n1, n2), (1, 2));
+        h.call("DELETE", &format!("/api/instances/{first}"), Value::Null)
+            .await;
+        // Terminal 2 stays Terminal 2, and the next is 3, not 1.
+        let (_, n3) = open().await;
+        assert_eq!(n3, 3);
+        let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
+        let numbers: Vec<u64> = list[0]["instances"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["number"].as_u64().unwrap())
+            .collect();
+        assert_eq!(numbers, vec![2, 3]);
+    }
+
+    #[tokio::test]
+    async fn renaming_an_instance_trims_and_clears() {
+        let h = harness(FakeSandbox::default()).await;
+        let pid = h.create_project().await;
+        let (_, inst) = h
+            .call(
+                "POST",
+                "/api/instances/start",
+                json!({ "project_id": pid, "sandbox_mode": "native" }),
+            )
+            .await;
+        let path = format!("/api/instances/{}/name", inst["id"].as_str().unwrap());
+        let (status, renamed) = h
+            .call("PUT", &path, json!({ "name": "  api server " }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(renamed["name"], "api server");
+        let (_, list) = h.call("GET", "/api/projects", Value::Null).await;
+        assert_eq!(list[0]["instances"][0]["name"], "api server");
+
+        let (status, _) = h
+            .call("PUT", &path, json!({ "name": "x".repeat(41) }))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let (_, cleared) = h.call("PUT", &path, json!({ "name": "   " })).await;
+        assert_eq!(cleared["name"], Value::Null);
+        let (status, _) = h
+            .call("PUT", "/api/instances/nope/name", json!({ "name": "a" }))
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

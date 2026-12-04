@@ -16,15 +16,25 @@ export function getProjectDisplayName(project) {
   )
 }
 
-/** Sidebar label for a terminal row under a project. */
 /** "Docker · zsh": where a terminal runs and which shell it runs. */
 export function terminalKindLabel(instance) {
   const mode = instance.sandbox_mode === 'native' ? 'Native' : 'Docker'
   return instance.shell ? `${mode} · ${instance.shell}` : mode
 }
 
-export function getTerminalSidebarLabel(instance, index) {
-  return `Terminal ${index + 1} (${terminalKindLabel(instance)})`
+/** The longest Instance Name, in characters (the backend checks it too). */
+export const MAX_INSTANCE_NAME_CHARS = 40
+
+/**
+ * What an Instance is called everywhere it appears: its Instance Name, else
+ * "Terminal" and its Instance Number. With `kind`, an unnamed one also says
+ * where it runs and its shell ("Terminal 2 · Docker · zsh"); a name stands
+ * alone, since the user chose it.
+ */
+export function instanceLabel(instance, { kind = false } = {}) {
+  if (instance.name) return instance.name
+  const base = `Terminal ${instance.number}`
+  return kind ? `${base} · ${terminalKindLabel(instance)}` : base
 }
 
 export const SHELLS = ['bash', 'zsh']

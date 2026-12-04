@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pickDirectory } from './platform.js'
 import { getFolderSettings } from './api.js'
-import { getProjectDisplayName, getTerminalSidebarLabel } from './projectUtils.js'
+import InlineRename from './InlineRename.jsx'
+import { getProjectDisplayName, instanceLabel } from './projectUtils.js'
 import { actionFor, shortcutLabel, withShortcut } from './keymap.js'
 import { isDialogOpen, useDialogKeys } from './useDialogKeys.js'
 
@@ -139,6 +140,7 @@ export default function Sidebar({
   focusedInstanceId,
   onSelectProject,
   onSelectInstance,
+  onRenameInstance,
   onAddProject,
   onCloseProject,
   onOpenSettings,
@@ -149,6 +151,8 @@ export default function Sidebar({
   const [collapsedProjects, setCollapsedProjects] = useState(() => new Set())
   const [pendingProjectPath, setPendingProjectPath] = useState(null)
   const [suggestedMode, setSuggestedMode] = useState(null)
+  /** The terminal row whose name is being edited. */
+  const [renamingId, setRenamingId] = useState(null)
 
   const openDirectoryPicker = useCallback(async () => {
     const path = await pickDirectory()
@@ -332,16 +336,18 @@ export default function Sidebar({
                     </p>
                   ) : (
                     <ul className="mt-0.5 space-y-0.5">
-                      {instances.map((instance, index) => {
+                      {instances.map((instance) => {
                         const sid = instance.id
                         const selected = sid === focusedInstanceId
-                        const label = getTerminalSidebarLabel(instance, index)
+                        const label = instanceLabel(instance, { kind: true })
 
                         return (
                           <li key={sid}>
                             <button
                               type="button"
                               onClick={() => onSelectInstance(pid, sid)}
+                              onDoubleClick={() => setRenamingId(sid)}
+                              title="Double-click to rename"
                               className={`flex w-full items-center gap-2 rounded-md py-1 pr-2 pl-5 text-left text-[13px] ${
                                 selected
                                   ? 'bg-ui-hover text-ui-strong'
@@ -353,7 +359,20 @@ export default function Sidebar({
                                   selected ? 'bg-ui-muted' : 'bg-ui-faint'
                                 }`}
                               />
-                              <span className="min-w-0 truncate">{label}</span>
+                              {renamingId === sid ? (
+                                <InlineRename
+                                  name={instance.name}
+                                  placeholder={instanceLabel({ ...instance, name: null })}
+                                  onSave={(name) => {
+                                    setRenamingId(null)
+                                    onRenameInstance?.(sid, name)
+                                  }}
+                                  onCancel={() => setRenamingId(null)}
+                                  className="flex-1 py-0 text-[13px]"
+                                />
+                              ) : (
+                                <span className="min-w-0 truncate">{label}</span>
+                              )}
                             </button>
                           </li>
                         )

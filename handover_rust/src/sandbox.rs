@@ -451,6 +451,8 @@ mod tests {
             opened_at: 0.0,
             shell: Shell::Bash,
             own_shell_config: false,
+            number: 1,
+            name: None,
         }
     }
 

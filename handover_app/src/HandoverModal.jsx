@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useDialogKeys } from './useDialogKeys.js'
+import { instanceLabel } from './projectUtils.js'
 
 const METHOD_HELP = {
   git: 'Team checkpoint: commits code changes, then prompts the receiving terminal. Use when switching teams on the same repo. Requires only the receiving terminal to be connected.',
@@ -28,7 +29,7 @@ export default function HandoverModal({
   onExecute,
 }) {
   const instanceOptions = useMemo(
-    () => instances.map((instance, index) => ({ id: instance.id, label: `Terminal ${index + 1}` })),
+    () => instances.map((instance) => ({ id: instance.id, label: instanceLabel(instance, { kind: true }) })),
     [instances],
   )
 

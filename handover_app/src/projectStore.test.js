@@ -187,3 +187,28 @@ describe('keyboard navigation', () => {
     expect(nextProject(empty).id).toBe('p1')
   })
 })
+
+describe('Instance Numbers and Names', () => {
+  it('keeps the numbers the backend sent', () => {
+    const p = project('p1', ['i1', 'i2'])
+    p.instances[0].number = 2
+    p.instances[1].number = 5
+    const s = run(a.loaded([p]))
+    expect(s.projects[0].instances.map((i) => i.number)).toEqual([2, 5])
+  })
+
+  it('numbers instances an older backend sent without one', () => {
+    const s = run(a.loaded([project('p1', ['i1', 'i2'])]), a.instanceOpened(inst('i3', 'p1')))
+    expect(s.projects[0].instances.map((i) => i.number)).toEqual([1, 2, 3])
+  })
+
+  it('takes a rename from the backend', () => {
+    const s = run(
+      a.loaded([project('p1', ['i1', 'i2'])]),
+      a.instanceRenamed({ ...inst('i2', 'p1'), name: 'api' }),
+    )
+    expect(s.projects[0].instances.map((i) => i.name ?? null)).toEqual([null, 'api'])
+    const cleared = projectReducer(s, a.instanceRenamed({ ...inst('i2', 'p1'), name: null }))
+    expect(cleared.projects[0].instances[1].name).toBeNull()
+  })
+})

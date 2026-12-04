@@ -28,7 +28,8 @@ use uuid::Uuid;
 use crate::appearance::{Appearance, APPEARANCE_KEY};
 use crate::local_config;
 use crate::model::{
-    basename_from_path, Instance, Project, ProjectConfig, ProjectState, ResourceStats, SandboxMode,
+    basename_from_path, instance_name, Instance, Project, ProjectConfig, ProjectState,
+    ResourceStats, SandboxMode,
 };
 use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
@@ -43,6 +44,8 @@ pub enum ProjectError {
     Sandbox(SandboxError),
     /// The project's settings file needs fixing by the user.
     InvalidSettings(String),
+    /// A value the user gave can't be used (the message says why).
+    InvalidInput(String),
     Storage(anyhow::Error),
 }
 
@@ -62,7 +65,7 @@ impl std::fmt::Display for ProjectError {
             Self::ProjectNotFound => write!(f, "Project not found"),
             Self::InstanceNotFound => write!(f, "Instance not found"),
             Self::Sandbox(e) => write!(f, "{e}"),
-            Self::InvalidSettings(message) => f.write_str(message),
+            Self::InvalidSettings(message) | Self::InvalidInput(message) => f.write_str(message),
             Self::Storage(e) => write!(f, "{e:#}"),
         }
     }
@@ -567,7 +570,7 @@ impl Projects {
                 own_shell_config,
             })
             .await?;
-        let instance = Instance {
+        let mut instance = Instance {
             id,
             project_id: project.id,
             sandbox_mode,
@@ -578,12 +581,24 @@ impl Projects {
             opened_at: unix_secs(),
             shell: prefs.shell,
             own_shell_config,
+            number: 0,
+            name: None,
         };
         let kept = {
             let mut inner = self.inner.write().await;
             // The Project may have been unloaded while provisioning.
             let exists = inner.projects.contains_key(project_id);
             if exists {
+                // One more than the highest number still open (under the
+                // lock, so two Instances opening at once can't share one).
+                instance.number = inner
+                    .instances
+                    .values()
+                    .filter(|i| i.project_id == project_id)
+                    .map(|i| i.number)
+                    .max()
+                    .unwrap_or(0)
+                    + 1;
                 inner
                     .instances
                     .insert(instance.id.clone(), instance.clone());
@@ -595,6 +610,23 @@ impl Projects {
             return Err(ProjectError::ProjectNotFound);
         }
         Ok(instance)
+    }
+
+    /// Gives the Instance an Instance Name (trimmed; empty removes it) and
+    /// returns it.
+    pub async fn rename_instance(
+        &self,
+        instance_id: &str,
+        name: Option<&str>,
+    ) -> ProjectResult<Instance> {
+        let name = instance_name(name).map_err(ProjectError::InvalidInput)?;
+        let mut inner = self.inner.write().await;
+        let instance = inner
+            .instances
+            .get_mut(instance_id)
+            .ok_or(ProjectError::InstanceNotFound)?;
+        instance.name = name;
+        Ok(instance.clone())
     }
 
     /// Ends the Instance's shell and removes its Sandbox. False if unknown.
