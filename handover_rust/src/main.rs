@@ -16,6 +16,7 @@ mod routes;
 mod sandbox;
 mod shell;
 mod state;
+mod stats_cache;
 
 use std::net::SocketAddr;
 use std::sync::Arc;

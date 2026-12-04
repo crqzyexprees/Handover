@@ -50,6 +50,8 @@ Where Handover stands, so work can pick up later. Last updated 2026-12-03 (versi
 
 ### 2026-12-03
 
+- **Stats are measured once per 2 seconds per terminal** (`stats_cache.rs`). The status line, hidden Docker terminals and the Resources dialog used to each start their own measurement; now a result is reused for 2 s, and requests that arrive while one is being measured wait for it. Nothing measures in the background, since the backend keeps running after the app closes.
+- **Docker CPU % shows current use.** It asked Docker for a single sample, which has no earlier sample to compare with, so the figure was an average over the computer's uptime. Tested on a container using one full core: it read 0.4%, now 99%. A container that had just gone idle read 0.8%, now 0%.
 - **Tighter security.**
   - The desktop app has a strict Content Security Policy: scripts only from the app, network only to the local backend. It was off before.
   - The unused shell plugin is gone.

@@ -433,12 +433,15 @@ impl DockerRuntime {
             return ResourceStats { oom_kills, ..zeros };
         }
 
+        // Not one-shot: Docker then samples twice, about a second apart, so
+        // `precpu_stats` is a real earlier sample and the CPU % is current
+        // use, not the average since the container started.
         let mut stream = self.docker.stats(
             container_id,
             Some(
                 StatsOptionsBuilder::default()
                     .stream(false)
-                    .one_shot(true)
+                    .one_shot(false)
                     .build(),
             ),
         );

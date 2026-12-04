@@ -34,6 +34,7 @@ use crate::pty::Terminals;
 use crate::sandbox::{ProvisionRequest, SandboxError, Sandboxes};
 use crate::shell::{PreferencesUpdate, TerminalPreferences, PREFERENCES_KEY};
 use crate::state::{self, unix_secs, Snapshot};
+use crate::stats_cache::StatsCache;
 
 #[derive(Debug)]
 pub enum ProjectError {
@@ -149,6 +150,8 @@ pub struct Projects {
     pause_lock: Mutex<()>,
     sandboxes: Sandboxes,
     terminals: Arc<Terminals>,
+    /// Recent stats per Instance, shared by everyone asking at once.
+    stats: StatsCache,
 }
 
 impl Projects {
@@ -184,6 +187,7 @@ impl Projects {
             pause_lock: Mutex::new(()),
             sandboxes,
             terminals,
+            stats: StatsCache::default(),
         })
     }
 
@@ -665,11 +669,18 @@ impl Projects {
             .await
             .remove(instance_id)
             .flatten();
-        Ok(self
-            .sandboxes
-            .for_instance(&instance)
-            .stats(&instance, pid)
-            .await)
+        Ok(self.measure(&instance, pid).await)
+    }
+
+    /// The Instance's stats, from the cache when they're recent.
+    async fn measure(&self, instance: &Instance, shell_pid: Option<u32>) -> ResourceStats {
+        self.stats
+            .get(&instance.id, || {
+                self.sandboxes
+                    .for_instance(instance)
+                    .stats(instance, shell_pid)
+            })
+            .await
     }
 
     /// Each of the Project's Instances (oldest first), whether its shell is
@@ -681,7 +692,7 @@ impl Projects {
         let shells = self.terminals.running_shells(&ids).await;
         let stats = futures::future::join_all(instances.iter().map(|i| {
             let pid = shells.get(&i.id).copied().flatten();
-            self.sandboxes.for_instance(i).stats(i, pid)
+            self.measure(i, pid)
         }))
         .await;
         Ok(instances
